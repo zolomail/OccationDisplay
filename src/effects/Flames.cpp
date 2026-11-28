@@ -61,15 +61,50 @@ inline uint32_t fastRand(uint32_t& state)
 
 } // namespace
 
-Flames::Flames(Adafruit_GFX &matrix, uint8_t max_decay) :
+Flames::Flames(
+	Adafruit_GFX &matrix,
+	uint8_t max_decay,
+	bool custom_palette,
+	uint16_t flame_color,
+	uint16_t bg_color,
+	int8_t wind_bias
+) :
 	Effect(matrix),
 	m_width(m_matrix.width()),
 	m_height(m_matrix.height()),
 	m_max_decay(max_decay < 2 ? 2 : max_decay),
+	m_wind_bias(wind_bias < -2 ? -2 : (wind_bias > 2 ? 2 : wind_bias)),
+	m_bg_color(bg_color),
 	m_rng_state(micros() | 1u),
 	m_heat(m_width * m_height, 0),
-	m_fb(m_width * m_height, 0)
+	m_fb(m_width * m_height, bg_color)
 {
+	if (!custom_palette) {
+		std::copy_n(DOOM_PALETTE, PALETTE_SIZE, m_palette);
+		m_palette[0] = m_bg_color;
+	} else {
+		const uint8_t br = static_cast<uint8_t>(((flame_color >> 11) & 0x1F) * 255 / 31);
+		const uint8_t bg = static_cast<uint8_t>(((flame_color >> 5) & 0x3F) * 255 / 63);
+		const uint8_t bb = static_cast<uint8_t>((flame_color & 0x1F) * 255 / 31);
+		m_palette[0] = m_bg_color;
+		for (uint8_t i = 1; i < PALETTE_SIZE; ++i) {
+			if (i <= 24) {
+				// Dark ember -> full base flame_color
+				const uint8_t r = static_cast<uint8_t>((br * i) / 24);
+				const uint8_t g = static_cast<uint8_t>((bg * i) / 24);
+				const uint8_t b = static_cast<uint8_t>((bb * i) / 24);
+				m_palette[i] = color565(r, g, b);
+			} else {
+				// Base flame_color -> white-hot core
+				const uint8_t t = i - 24; // 1..12
+				const uint8_t r = static_cast<uint8_t>(br + ((255 - br) * t) / 12);
+				const uint8_t g = static_cast<uint8_t>(bg + ((255 - bg) * t) / 12);
+				const uint8_t b = static_cast<uint8_t>(bb + ((255 - bb) * t) / 12);
+				m_palette[i] = color565(r, g, b);
+			}
+		}
+	}
+
 	// Seed bottom row with maximum heat (fire source)
 	const size_t bottom_row = static_cast<size_t>(m_height - 1) * m_width;
 	for (uint16_t x = 0; x < m_width; ++x) {
@@ -80,7 +115,7 @@ Flames::Flames(Adafruit_GFX &matrix, uint8_t max_decay) :
 void Flames::render()
 {
 	uint32_t rng = m_rng_state;
-	std::fill(m_fb.begin(), m_fb.end(), 0);
+	std::fill(m_fb.begin(), m_fb.end(), m_bg_color);
 	uint16_t* fb = m_fb.data();
 
 	// Propagate heat upward with fast PRNG cooling and horizontal flicker
@@ -95,19 +130,19 @@ void Flames::render()
 			} else {
 				const uint32_t r     = fastRand(rng);
 				const uint8_t  decay = static_cast<uint8_t>((r & 0xFFu) * m_max_decay >> 8);
-				const int16_t  wind  = static_cast<int16_t>(((r >> 8) & 0xFFu) * 3 >> 8) - 1; // -1, 0, or +1
+				const int16_t  wind  = static_cast<int16_t>(((r >> 8) & 0xFFu) * 3 >> 8) - 1 + m_wind_bias;
 
 				int16_t dst_x = static_cast<int16_t>(x) + wind;
 				if (dst_x < 0) {
-					dst_x = m_width - 1;
-				} else if (dst_x >= m_width) {
-					dst_x = 0;
+					dst_x += m_width;
+				} else if (dst_x >= static_cast<int16_t>(m_width)) {
+					dst_x -= m_width;
 				}
 
 				const uint8_t new_heat = (src_heat > decay) ? (src_heat - decay) : 0;
 				m_heat[dst_row + dst_x] = new_heat;
 				if (new_heat > 0) {
-					fb[dst_row + dst_x] = DOOM_PALETTE[new_heat];
+					fb[dst_row + dst_x] = m_palette[new_heat];
 				}
 			}
 		}
@@ -117,7 +152,7 @@ void Flames::render()
 
 	// Fill bottom source row and blit entire frame via FastHub75
 	const size_t bottom_row = static_cast<size_t>(m_height - 1) * m_width;
-	std::fill_n(fb + bottom_row, m_width, DOOM_PALETTE[MAX_HEAT]);
+	std::fill_n(fb + bottom_row, m_width, m_palette[MAX_HEAT]);
 
 	auto* hub75 = static_cast<MatrixPanel_I2S_DMA*>(&m_matrix);
 	FastHub75::drawRGBBitmap(*hub75, 0, 0, fb, nullptr, m_width, m_height, false);

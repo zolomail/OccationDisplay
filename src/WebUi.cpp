@@ -88,7 +88,7 @@ constexpr SceneOption SCENE_OPTIONS[] = {
     { SceneId::Test,             "------"           },
     { SceneId::Birthday,         "Birthday"         },
     { SceneId::Aquatic,          "Aquatic"          },
-    { SceneId::FlamingHot,       "FlamingHot"       },
+    { SceneId::Flames,           "Flames"           },
     { SceneId::WaterEffect,      "WaterEffect"      },
     { SceneId::BumpMapEffect,    "BumpMapEffect"    },
     { SceneId::Object3DEffect,   "3D Object"        },

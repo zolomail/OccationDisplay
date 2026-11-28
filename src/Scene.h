@@ -19,7 +19,7 @@ enum class SceneId : uint8_t {
 	NewYearsDay,
 	ChristmasDays,
 	NormalDays,
-	FlamingHot,
+	Flames,
 	WaterEffect,
 	BumpMapEffect,
 	ValentinesDay,

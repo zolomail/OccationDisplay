@@ -148,12 +148,25 @@ std::unique_ptr<Scene> createScene(SceneId id, MatrixPanel_I2S_DMA &display)
             break;
         }
 
-        case SceneId::FlamingHot:
-            scene->add_effect<Flames>(5);
+        case SceneId::Flames: {
+            const uint8_t cooling = static_cast<uint8_t>(scene->number("Cooling (Height)", 5, 2, 10));
+            const bool custom_col = scene->select("Fire Style", 0, { "Classic DOOM", "Custom Color" }) == 1;
+            const uint16_t flame_col = scene->color("Flame Color", color565(255, 90, 0));
+            const uint16_t bg_col = scene->color("Background Color", Colors::BLACK);
+            const int8_t wind = static_cast<int8_t>(scene->number("Wind", 0, -2, 2));
+            scene->add_effect<Flames>(cooling, custom_col, flame_col, bg_col, wind);
             break;
+        }
 
         case SceneId::WaterEffect:
-            scene->add_effect<WaveSim>(5, true);
+            scene->add_effect<WaveSim>(
+                static_cast<uint16_t>(scene->number("Rain Interval (0=Off)", 5, 0, 60)),
+                scene->select("Speedboat", 1, { "Off", "On" }) == 1,
+                scene->color("Water Color", color565(0, 140, 255)),
+                static_cast<int16_t>(scene->number("Rain Strength", 520, 100, 1200)),
+                static_cast<float>(scene->number("Boat Speed", 45, 1, 150)) * 0.001f,
+                static_cast<uint8_t>(scene->number("Damping", 1, 1, 10))
+            );
             break;
 
         case SceneId::BumpMapEffect:

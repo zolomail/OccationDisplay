@@ -17,41 +17,54 @@ inline uint32_t fastRand(uint32_t& state)
 
 } // namespace
 
-WaveSim::WaveSim(Adafruit_GFX &matrix, uint16_t drop_interval, bool enable_boat) :
+WaveSim::WaveSim(
+	Adafruit_GFX &matrix,
+	uint16_t drop_interval,
+	bool enable_boat,
+	uint16_t water_color,
+	int16_t drop_strength,
+	float boat_speed,
+	uint8_t damping
+) :
 	Effect(matrix),
 	m_width(m_matrix.width()),
 	m_height(m_matrix.height()),
 	m_stride(m_width + 2),
 	m_drop_interval(drop_interval),
 	m_enable_boat(enable_boat),
+	m_drop_strength(drop_strength),
+	m_boat_speed(boat_speed),
+	m_damping(damping < 1 ? 1 : (damping > 16 ? 16 : damping)),
 	m_rng_state(micros() | 1u),
 	m_buf_a(static_cast<size_t>(m_width + 2) * (m_height + 2), 0),
 	m_buf_b(static_cast<size_t>(m_width + 2) * (m_height + 2), 0)
 {
-	// Precompute 256-entry water shading palette (index 128 = calm water)
-	for (int i = 0; i < 256; ++i) {
-		uint8_t r = 0;
-		uint8_t g = 0;
-		uint8_t b = 0;
+	// Extract 8-bit RGB from water_color to build a 256-entry shaded palette
+	const uint8_t base_r = static_cast<uint8_t>(((water_color >> 11) & 0x1F) * 255 / 31);
+	const uint8_t base_g = static_cast<uint8_t>(((water_color >> 5) & 0x3F) * 255 / 63);
+	const uint8_t base_b = static_cast<uint8_t>((water_color & 0x1F) * 255 / 31);
 
+	for (int i = 0; i < 256; ++i) {
+		uint8_t r = 0, g = 0, b = 0;
 		if (i < 128) {
-			// Deep water trough (0..127 -> dark abyss blue to calm ocean blue)
-			const int t = i; // 0..127
-			r = 0;
-			g = static_cast<uint8_t>((t * 32) / 128);
-			b = static_cast<uint8_t>(20 + (t * 80) / 128);
+			// Deep water trough -> calm water (12%..45% of base color)
+			const int scale = 30 + (i * 85) / 128;
+			r = static_cast<uint8_t>((base_r * scale) >> 8);
+			g = static_cast<uint8_t>((base_g * scale) >> 8);
+			b = static_cast<uint8_t>((base_b * scale) >> 8);
 		} else if (i < 200) {
-			// Mid wave crest (128..199 -> calm ocean blue to bright cyan/azure)
-			const int t = i - 128; // 0..71
-			r = static_cast<uint8_t>((t * 60) / 72);
-			g = static_cast<uint8_t>(32 + (t * 170) / 72);
-			b = static_cast<uint8_t>(100 + (t * 155) / 72);
+			// Calm water -> bright wave crest (45%..100% of base color)
+			const int t = i - 128;
+			const int scale = 115 + (t * 140) / 72;
+			r = static_cast<uint8_t>((base_r * scale) >> 8);
+			g = static_cast<uint8_t>((base_g * scale) >> 8);
+			b = static_cast<uint8_t>((base_b * scale) >> 8);
 		} else {
-			// Specular foam highlight (200..255 -> bright cyan to white)
+			// Specular foam highlight (base color -> white)
 			const int t = i - 200; // 0..55
-			r = static_cast<uint8_t>(60 + (t * 195) / 55);
-			g = static_cast<uint8_t>(202 + (t * 53) / 55);
-			b = 255;
+			r = static_cast<uint8_t>(base_r + ((255 - base_r) * t) / 55);
+			g = static_cast<uint8_t>(base_g + ((255 - base_g) * t) / 55);
+			b = static_cast<uint8_t>(base_b + ((255 - base_b) * t) / 55);
 		}
 		m_palette[i] = color565(r, g, b);
 	}
@@ -87,7 +100,7 @@ void WaveSim::render()
 			const uint32_t r  = fastRand(m_rng_state);
 			const int16_t  rx = 2 + static_cast<int16_t>((r & 0xFFFFu) * (m_width - 4) >> 16);
 			const int16_t  ry = 2 + static_cast<int16_t>(((r >> 16) & 0xFFFFu) * (m_height - 4) >> 16);
-			addDrop(rx, ry, 520);
+			addDrop(rx, ry, m_drop_strength);
 		}
 	}
 
@@ -95,7 +108,7 @@ void WaveSim::render()
 	int16_t boat_x = -1;
 	int16_t boat_y = -1;
 	if (m_enable_boat) {
-		m_boat_phase += 0.045f;
+		m_boat_phase += m_boat_speed;
 		if (m_boat_phase > 628.3185f) {
 			m_boat_phase -= 628.3185f;
 		}
@@ -140,7 +153,7 @@ void WaveSim::render()
 			const int16_t down  = curr[idx + stride];
 
 			int32_t val = ((left + right + up + down) >> 1) - prev[idx];
-			val = (val * 31) / 32; // Smooth symmetric damping (~3% energy loss per frame)
+			val = (val * (32 - m_damping)) >> 5;
 
 			if (val > 2048)       val = 2048;
 			else if (val < -2048) val = -2048;
