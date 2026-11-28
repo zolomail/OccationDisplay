@@ -9,7 +9,8 @@
 
 namespace {
 
-constexpr char PREFS_NS[] = "occasions";
+constexpr char   PREFS_NS[]    = "occasions";
+constexpr size_t MAX_OCCASIONS = 50;
 
 SemaphoreHandle_t          s_mutex = nullptr;
 std::vector<OccasionEntry> s_entries;
@@ -385,7 +386,9 @@ bool parseJsonArray(const String& json, std::vector<OccasionEntry>& out)
                 return false;
             }
         }
-        out.push_back(std::move(e));
+        if (out.size() < MAX_OCCASIONS) {
+            out.push_back(std::move(e));
+        }
         if (c.consume(',')) continue;
         if (c.consume(']')) break;
         return false;
@@ -447,6 +450,9 @@ std::vector<OccasionEntry> getAll()
 
 void setAll(std::vector<OccasionEntry> entries)
 {
+    if (entries.size() > MAX_OCCASIONS) {
+        entries.resize(MAX_OCCASIONS);
+    }
     ensureMutex();
     xSemaphoreTake(s_mutex, portMAX_DELAY);
     s_entries = std::move(entries);

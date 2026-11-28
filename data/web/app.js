@@ -209,6 +209,7 @@ function loadSceneConfig() {
       });
       document.getElementById('btn-apply').addEventListener('click', () => saveSceneConfig(false));
       document.getElementById('btn-occ-commit').addEventListener('click', () => {
+        if (editingOccIdx < 0 && occasions.length >= MAX_OCCASIONS) return;
         const entry = readOccasionFromScenePane();
         let targetIdx = editingOccIdx;
         if (targetIdx >= 0) {
@@ -234,6 +235,7 @@ function loadSceneConfig() {
           loadSceneConfig();
         });
       }
+      updateOccAddButtonState();
     });
 }
 
@@ -314,9 +316,18 @@ document.addEventListener('keydown', (e) => {
 const WDAY_BITS = [
   [2, 'Mon'], [4, 'Tue'], [8, 'Wed'], [16, 'Thu'], [32, 'Fri'], [64, 'Sat'], [1, 'Sun']
 ];
+const MAX_OCCASIONS = 50;
 let occasions = [];
 let editingOccIdx = -1;
 let editingOccDraft = null;
+
+function updateOccAddButtonState() {
+  const btn = document.getElementById('btn-occ-commit');
+  if (!btn) return;
+  const atLimit = editingOccIdx < 0 && occasions.length >= MAX_OCCASIONS;
+  btn.disabled = atLimit;
+  btn.title = atLimit ? ('Max ' + MAX_OCCASIONS + ' occasions reached') : '';
+}
 
 function pad2(n) { return String(n).padStart(2, '0'); }
 
@@ -381,6 +392,7 @@ function editOccasionInScenePane(idx) {
 }
 
 function renderOccasionsList() {
+  updateOccAddButtonState();
   const box = document.getElementById('occ-list');
   if (!occasions.length) {
     box.innerHTML = '<p class="hint">No occasions configured (falls back to NormalDays).</p>';
