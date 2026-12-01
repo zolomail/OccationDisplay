@@ -100,6 +100,8 @@ constexpr SceneOption SCENE_OPTIONS[] = {
     { SceneId::BumpMapEffect,    "BumpMapEffect"    },
     { SceneId::Object3DEffect,   "3D Object"        },
     { SceneId::WarpSpaceScene,   "Warp Space"       },
+    { SceneId::VoxelSpaceScene,  "Voxel Space 3D"   },
+    { SceneId::AuroraScene,      "Aurora Borealis"  },
     { SceneId::RaycasterEffect,  "Raycaster 3D"     },
     { SceneId::TreeSliceEffect,  "Tree Slice 3D"    },
     { SceneId::BorderTest,       "Border Test"      },

@@ -38,6 +38,8 @@ enum class SceneId : uint8_t {
 	Autumn,
 	IciclesScene,
 	WarpSpaceScene,
+	VoxelSpaceScene,
+	AuroraScene,
 	None	// Must be last
 };
 

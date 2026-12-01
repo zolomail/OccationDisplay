@@ -44,6 +44,8 @@
 #include "effects/WindDebris.h"
 #include "effects/Icicles.h"
 #include "effects/WarpSpace.h"
+#include "effects/VoxelSpace.h"
+#include "effects/Aurora.h"
 
 namespace {
 // =========================================================================
@@ -373,6 +375,20 @@ std::unique_ptr<Scene> createScene(SceneId id, MatrixPanel_I2S_DMA &display)
                 static_cast<uint8_t>(scene->number("Warp Speed", 6, 1, 20)),
                 scene->select("Auto Warp Surge", 1, { "Constant", "Surge" }) == 1,
                 scene->color("Warp Tint", color565(80, 190, 255))
+            );
+            break;
+
+        case SceneId::VoxelSpaceScene:
+            scene->add_effect<VoxelSpace>(
+                scene->select("Terrain Theme", 0, { "Alpine Sunset", "Mars Canyon", "Arctic Ice" }),
+                static_cast<uint8_t>(scene->number("Fly Speed", 5, 1, 15))
+            );
+            break;
+
+        case SceneId::AuroraScene:
+            scene->add_effect<Aurora>(
+                scene->select("Palette", 0, { "Emerald / Violet", "Arctic Cyan", "Solar Crimson" }),
+                static_cast<uint8_t>(scene->number("Aurora Speed", 5, 1, 15))
             );
             break;
 

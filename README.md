@@ -78,3 +78,5 @@ Done:
     - Allow setting outline color for for Hearts and Bubbles 
     - Leaves in the wind (fall)
     - Stars warpspace
+    - Add aurora
+    - Add Voxelspace
