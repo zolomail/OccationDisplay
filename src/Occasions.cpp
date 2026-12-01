@@ -74,7 +74,7 @@ std::vector<OccasionEntry> buildDefaultEntries()
     list.push_back(makeDateEntry("St Patrick's Day", 3, 17, 0, 0, 3, 17, 23, 59, SceneId::StPatricksDay));
     list.push_back(makeDateEntry("Easter",       -3,  0, 0,     1, 23, 59,     SceneId::Easter));
     list.push_back(makeDateEntry("Halloween",    10, 16, 0, 0, 11,  1,  7, 59, SceneId::Halloween));
-    list.push_back(makeDateEntry("November Snow",11,  1, 0, 0, 11, 30, 23, 59, SceneId::JustSnow));
+    list.push_back(makeDateEntry("November Snow",11,  1, 0, 0, 11, 30, 23, 59, SceneId::SnowyDay));
     list.push_back(makeDateEntry("Christmas Eve",12, 24, 0, 0, 12, 24, 23, 59, SceneId::ChristmasEve));
     list.push_back(makeDateEntry("New Years Eve",12, 31, 0, 0, 12, 31, 23, 59, SceneId::NewYearsDay));
     list.push_back(makeDateEntry("Christmas",    12,  1, 0, 0, 12, 31, 23, 59, SceneId::ChristmasDays));

@@ -87,7 +87,7 @@ struct SceneOption {
 constexpr SceneOption SCENE_OPTIONS[] = {
     { SceneId::None,             "Current Occasion" },
 
-    { SceneId::JustSnow,         "JustSnow"         },
+    { SceneId::SnowyDay,         "Snowy Day"        },
     { SceneId::ChristmasDays,    "ChristmasDays"    },
     { SceneId::ChristmasEve,     "ChristmasEve"     },
     { SceneId::NewYearsDay,      "NewYearsDay"      },

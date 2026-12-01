@@ -20,7 +20,7 @@ public:
 
 	void render() override;
 
-	static const char* iconPath(WeatherCondition cond, bool is_day, uint8_t moon_phase);
+	static const char* iconPath(WeatherCondition cond, bool is_day);
 	void renderAt(int16_t draw_x, int16_t draw_y);
 
 private:

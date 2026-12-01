@@ -13,7 +13,7 @@ enum class SceneId : uint8_t {
 	JanuaryDays,
 	Aquatic,
 	Halloween,
-	JustSnow,
+	SnowyDay,
 	ChristmasEve,
 	Birthday,
 	NewYearsDay,
