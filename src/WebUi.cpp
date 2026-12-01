@@ -9,6 +9,7 @@
 #include <vector>
 #include "Weather.h"
 #include "Occasions.h"
+#include "Calendar.h"
 
 namespace WebUi {
 
@@ -99,6 +100,7 @@ constexpr SceneOption SCENE_OPTIONS[] = {
     { SceneId::TestAnimatedPng,  "Animated PNG"     },
     { SceneId::SDFTest,          "SDF Test"         },
     { SceneId::TrackmanTM5Beta,  "TrackmanTM5Beta"  },
+    { SceneId::CalendarScene,    "Calendar"         },
     { SceneId::Test,             "Test"             }
     
 };
@@ -628,6 +630,50 @@ esp_err_t handleOccasionsPostHttp(httpd_req_t* req)
     return httpd_resp_send(req, "OK", 2);
 }
 
+// GET /calendar
+esp_err_t handleCalendarGetHttp(httpd_req_t* req)
+{
+    markClientConnected();
+    const time_t now = time(nullptr);
+    tm now_tm = {};
+    localtime_r(&now, &now_tm);
+    const uint8_t horizon = Calendar::getHorizonDays();
+
+    String json;
+    json.reserve(384);
+    json += "{\"url\":\"" + jsonEscape(Calendar::getUrl()) + "\"";
+    json += ",\"horizon\":" + String(horizon);
+    json += ",\"status\":\"" + jsonEscape(Calendar::getStatus()) + "\"";
+    json += ",\"preview\":\"" + jsonEscape(Calendar::formatTicker(horizon, now_tm)) + "\"}";
+    httpd_resp_set_type(req, "application/json");
+    return httpd_resp_send(req, json.c_str(), json.length());
+}
+
+// POST /calendar
+esp_err_t handleCalendarPostHttp(httpd_req_t* req)
+{
+    markClientConnected();
+    const String body = readRequestBody(req);
+    String val;
+    if (getFormArg(body, "refresh", val) && val == "1") {
+        Calendar::requestRefresh();
+        httpd_resp_set_type(req, "text/plain");
+        return httpd_resp_send(req, "OK", 2);
+    }
+
+    String url_val = Calendar::getUrl();
+    uint8_t horizon_val = Calendar::getHorizonDays();
+    if (getFormArg(body, "url", val)) {
+        url_val = val;
+    }
+    if (getFormArg(body, "horizon", val)) {
+        horizon_val = static_cast<uint8_t>(constrain(val.toInt(), 1, 14));
+    }
+    Calendar::setConfig(url_val, horizon_val);
+    httpd_resp_set_type(req, "text/plain");
+    return httpd_resp_send(req, "OK", 2);
+}
+
 // POST /wifi
 esp_err_t handleWifiHttp(httpd_req_t* req)
 {
@@ -688,6 +734,8 @@ void registerRoutes(httpd_handle_t srv)
     const httpd_uri_t reboot_uri           = { "/reboot",       HTTP_POST, handleRebootHttp,          nullptr };
     const httpd_uri_t occasions_get_uri    = { "/occasions",    HTTP_GET,  handleOccasionsGetHttp,    nullptr };
     const httpd_uri_t occasions_post_uri   = { "/occasions",    HTTP_POST, handleOccasionsPostHttp,   nullptr };
+    const httpd_uri_t calendar_get_uri     = { "/calendar",     HTTP_GET,  handleCalendarGetHttp,     nullptr };
+    const httpd_uri_t calendar_post_uri    = { "/calendar",     HTTP_POST, handleCalendarPostHttp,    nullptr };
 
     httpd_register_uri_handler(srv, &root_uri);
     httpd_register_uri_handler(srv, &style_uri);
@@ -699,6 +747,8 @@ void registerRoutes(httpd_handle_t srv)
     httpd_register_uri_handler(srv, &reboot_uri);
     httpd_register_uri_handler(srv, &occasions_get_uri);
     httpd_register_uri_handler(srv, &occasions_post_uri);
+    httpd_register_uri_handler(srv, &calendar_get_uri);
+    httpd_register_uri_handler(srv, &calendar_post_uri);
     httpd_register_err_handler(srv, HTTPD_404_NOT_FOUND, handleNotFoundHttp);
 }
 

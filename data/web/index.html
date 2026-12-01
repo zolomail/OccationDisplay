@@ -45,6 +45,57 @@
       </div>
     </details>
 
+    <details class="card" id="card-calendar">
+      <summary class="card-header">
+        <h2>Google Calendar</h2>
+        <span class="card-toggle" aria-hidden="true"></span>
+      </summary>
+      <div class="card-body">
+        <div class="field">
+          <label for="cal-url">Apps Script Web App URL</label>
+          <input id="cal-url" type="url" placeholder="https://script.google.com/macros/s/.../exec">
+        </div>
+        <div class="field">
+          <label for="cal-horizon">Default Time Horizon</label>
+          <select id="cal-horizon">
+            <option value="1">Today (1 day)</option>
+            <option value="2">Today &amp; Tomorrow (2 days)</option>
+            <option value="3">3 Days</option>
+            <option value="7">7 Days</option>
+          </select>
+        </div>
+        <div class="actions">
+          <button type="button" id="btn-cal-save" class="btn btn-primary">Save &amp; Refresh</button>
+          <button type="button" id="btn-cal-refresh" class="btn btn-secondary">Refresh</button>
+        </div>
+        <p class="hint" id="cal-status" style="margin-top:10px;">Status: ...</p>
+        <p class="hint" id="cal-preview" style="margin-top:4px;word-break:break-word;"></p>
+        <details style="margin-top:10px;">
+          <summary style="cursor:pointer;color:var(--accent);font-size:0.9rem;">Apps Script Setup Instructions</summary>
+          <p class="hint" style="margin:8px 0 6px;">Create a project at script.google.com, paste this code, and Deploy &rarr; Web app (Execute as: Me, Who has access: Anyone):</p>
+          <pre id="cal-script" style="font-size:0.72rem;overflow:auto;padding:8px;border-radius:6px;background:rgba(0,0,0,0.35);">function doGet() {
+  var now = new Date();
+  var end = new Date(now.getTime() + 7 * 86400000);
+  var cals = CalendarApp.getAllCalendars().filter(function(c) { return !c.isHidden(); });
+  var evs = [];
+  cals.forEach(function(cal) {
+    cal.getEvents(now, end).forEach(function(ev) {
+      evs.push({
+        title: ev.getTitle(),
+        start: Math.floor(ev.getStartTime().getTime() / 1000),
+        end: Math.floor(ev.getEndTime().getTime() / 1000),
+        allDay: ev.isAllDayEvent()
+      });
+    });
+  });
+  return ContentService.createTextOutput(JSON.stringify(evs)).setMimeType(ContentService.MimeType.JSON);
+}
+</pre>
+          <button type="button" id="btn-cal-copy" class="btn btn-secondary" style="margin-top:6px;">Copy Script</button>
+        </details>
+      </div>
+    </details>
+
     <details class="card">
       <summary class="card-header">
         <h2>Wi-Fi Settings</h2>

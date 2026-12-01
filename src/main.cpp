@@ -11,6 +11,7 @@
 // Custom Scene, Service & Effect Headers
 #include "Scene.h"
 #include "Occasions.h"
+#include "Calendar.h"
 #include "Weather.h"
 #include "WebUi.h"
 #include "effects/ClearScreen.h"
@@ -40,6 +41,7 @@
 #include "effects/SDFEffect.h"
 #include "effects/Raycaster.h"
 #include "effects/TreeSlice.h"
+#include "effects/CalendarScroll.h"
 
 namespace {
 // =========================================================================
@@ -191,6 +193,22 @@ std::unique_ptr<Scene> createScene(SceneId id, MatrixPanel_I2S_DMA &display)
                 static_cast<int16_t>(scene->number("Tree Height", 180, 64, 320))
             );
             break;
+
+        case SceneId::CalendarScene: {
+            static constexpr uint8_t HORIZON_MAP[] = { 0, 1, 2, 3, 7 };
+            const uint8_t h_idx = scene->select("Time Horizon", 0, { "Web UI Default", "Today (1 day)", "Today & Tomorrow (2 days)", "3 Days", "7 Days" });
+            const uint8_t horizon = HORIZON_MAP[h_idx < 5 ? h_idx : 0];
+            scene->add_effect<ClearScreen>(scene->color("Background Color", Colors::BLACK));
+            scene->add_effect<ShowTime>(current_time, XPOS_CENTER, 2, 0, 0, scene->color("Clock Color", Colors::CYAN), scene->font("Clock Font", TINY_WIDE_FONT), "yyyy-mm-dd hh:mm:ss");
+            scene->add_effect<CalendarScroll>(
+                horizon,
+                YPOS_3_QUART,
+                -static_cast<int16_t>(scene->number("Scroll Speed", 10, 2, 30)),
+                scene->color("Scroll Color", Colors::YELLOW),
+                scene->font("Scroll Font", TINY_WIDE_FONT)
+            );
+            break;
+        }
 
         case SceneId::Test:
             scene->add_effect<ClearScreen>(scene->color("Background Color", Colors::BLACK));
@@ -541,6 +559,7 @@ void setup()
 
     // Load persisted occasion schedule (or create defaults)
     Occasions::begin();
+    Calendar::begin();
 
     // Configure native ESP32 SNTP with automatic CET/CEST Daylight Saving Time
     configTzTime(Config::TZ_INFO, Config::NTP_SERVER);

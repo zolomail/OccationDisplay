@@ -34,6 +34,7 @@ enum class SceneId : uint8_t {
 	TreeSliceEffect,
 	StPatricksDay,
 	Easter,
+	CalendarScene,
 	None	// Must be last
 };
 

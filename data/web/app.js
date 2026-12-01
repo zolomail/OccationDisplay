@@ -455,3 +455,50 @@ document.getElementById('btn-occ-reset').addEventListener('click', () => {
 
 loadSceneConfig();
 loadOccasions();
+
+// --- Google Calendar ---
+function loadCalendar() {
+  fetch('/calendar').then(r => r.json()).then(d => {
+    const urlEl = document.getElementById('cal-url');
+    const horEl = document.getElementById('cal-horizon');
+    const stEl = document.getElementById('cal-status');
+    const pvEl = document.getElementById('cal-preview');
+    if (urlEl) urlEl.value = d.url || '';
+    if (horEl && d.horizon) horEl.value = String(d.horizon);
+    if (stEl) stEl.textContent = 'Status: ' + (d.status || 'Unknown');
+    if (pvEl) pvEl.textContent = d.preview ? ('Preview: ' + d.preview) : '';
+  });
+}
+
+document.getElementById('btn-cal-save').addEventListener('click', () => {
+  const body = 'url=' + encodeURIComponent(document.getElementById('cal-url').value.trim()) +
+               '&horizon=' + encodeURIComponent(document.getElementById('cal-horizon').value);
+  fetch('/calendar', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body
+  }).then(() => {
+    showToast('Calendar saved');
+    setTimeout(loadCalendar, 1500);
+  });
+});
+
+document.getElementById('btn-cal-refresh').addEventListener('click', () => {
+  fetch('/calendar', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: 'refresh=1'
+  }).then(() => {
+    showToast('Refreshing calendar...');
+    setTimeout(loadCalendar, 1500);
+  });
+});
+
+document.getElementById('btn-cal-copy').addEventListener('click', () => {
+  const code = document.getElementById('cal-script').textContent;
+  if (navigator.clipboard) {
+    navigator.clipboard.writeText(code).then(() => showToast('Script copied'));
+  }
+});
+
+loadCalendar();
