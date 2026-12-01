@@ -18,6 +18,7 @@ bool     hasWifiCredentials();
 SceneId  selectedScene();
 bool     showIp();
 bool     showCpuLoad();
+bool     cpuLed();
 uint16_t panelChain();
 uint8_t  brightness();
 const PanelCalibration* panelCalibrations();

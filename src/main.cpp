@@ -573,24 +573,39 @@ void setup()
     Serial.println("Start...");
 }
 
-void blinkLed(bool overloaded)
+void updateCpuNeoPixel(uint32_t frame_us, bool enabled)
 {
-    static uint32_t last_toggle_ms = 0;
-    static bool led_on = false;
+    static float smoothed_load = 0.0f;
+    static uint8_t last_r = 0;
+    static uint8_t last_g = 0;
+    static uint8_t last_b = 0;
 
-    if (!overloaded) {
-        if (led_on) {
-            led_on = false;
-            rgbLedWrite(Config::LED_PIN, 0, 0, 0);
+    const float current_load = static_cast<float>(frame_us) / static_cast<float>(Config::FRAME_BUDGET_US);
+    smoothed_load = (smoothed_load * 0.70f) + (current_load * 0.30f);
+
+    uint8_t r = 0;
+    uint8_t g = 0;
+    uint8_t b = 0;
+    if (enabled) {
+        // Map 0%..100% CPU load: Black -> Red -> Orange -> Yellow -> White (WS2812 GRB)
+        const float t = constrain(smoothed_load, 0.0f, 1.0f);
+        if (t <= 0.25f) {
+            r = static_cast<uint8_t>(lroundf((t * 4.0f) * 32.0f));
+        } else if (t <= 0.75f) {
+            r = 32;
+            g = static_cast<uint8_t>(lroundf(((t - 0.25f) * 2.0f) * 32.0f));
+        } else {
+            r = 32;
+            g = 32;
+            b = static_cast<uint8_t>(lroundf(((t - 0.75f) * 4.0f) * 32.0f));
         }
-        return;
     }
 
-    const uint32_t now_ms = millis();
-    if (now_ms - last_toggle_ms >= 200) {
-        last_toggle_ms = now_ms;
-        led_on = !led_on;
-        rgbLedWrite(Config::LED_PIN, led_on ? 30 : 0, 0, 0);
+    if (r != last_r || g != last_g || b != last_b) {
+        last_r = r;
+        last_g = g;
+        last_b = b;
+        rgbLedWrite(Config::LED_PIN, g, r, b);
     }
 }
 
@@ -761,13 +776,11 @@ void loop()
     WebUi::handleClient();
 
     const uint32_t frame_us = micros() - frame_start_us;
+    updateCpuNeoPixel(frame_us, WebUi::cpuLed());
     if (frame_us < Config::FRAME_BUDGET_US) {
-        blinkLed(false);
         const uint32_t remaining_ms = (Config::FRAME_BUDGET_US - frame_us) / 1000UL;
         if (remaining_ms > 0) {
             delay(remaining_ms);
         }
-    } else {
-        blinkLed(true);
     }
 }

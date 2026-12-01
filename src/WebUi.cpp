@@ -58,6 +58,7 @@ bool     client_requested        = false;
 bool     wifi_changed_qr_pending = false;
 bool     show_ip            = true;
 bool     show_cpu           = true;
+bool     cpu_led            = true;
 bool     scene_dirty        = false;
 bool     reboot_pending   = false;
 uint16_t panel_chain        = 3;
@@ -363,6 +364,7 @@ esp_err_t handleRootHttp(httpd_req_t* req)
         { "WEATHER_TEXT",        weather_text },
         { "SCENE_OPTIONS",       options_html },
         { "SHOW_CPU_CHECKED",    show_cpu ? "checked" : "" },
+        { "CPU_LED_CHECKED",     cpu_led ? "checked" : "" },
         { "SHOW_IP_CHECKED",     show_ip ? "checked" : "" },
         { "PANEL_CHAIN_OPTIONS", panel_chain_html },
         { "BRIGHTNESS",          String(display_brightness) },
@@ -404,6 +406,9 @@ esp_err_t handleOptionsHttp(httpd_req_t* req)
             show_cpu = next;
             scene_dirty = true;
         }
+    }
+    if (getFormArg(body, "cpu_led", val)) {
+        cpu_led = (val == "1");
     }
     if (getFormArg(body, "panel_chain", val)) {
         const int n = val.toInt();
@@ -849,6 +854,7 @@ bool hasWifiCredentials()  { return wifi_ssid.length() > 0 && wifi_password.leng
 SceneId selectedScene()    { return selected_scene; }
 bool showIp()              { return show_ip; }
 bool showCpuLoad()         { return show_cpu; }
+bool cpuLed()              { return cpu_led; }
 uint16_t panelChain()      { loadPrefsOnce(); return panel_chain; }
 uint8_t brightness()       { loadPrefsOnce(); return display_brightness; }
 const PanelCalibration* panelCalibrations() { loadPrefsOnce(); return panel_cal; }

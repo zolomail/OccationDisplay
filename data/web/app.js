@@ -244,6 +244,7 @@ function updateOptions() {
     'scene_id=' + encodeURIComponent(document.getElementById('scene_id').value),
     'show_ip=' + (document.getElementById('show_ip').checked ? '1' : '0'),
     'show_cpu=' + (document.getElementById('show_cpu').checked ? '1' : '0'),
+    'cpu_led=' + (document.getElementById('cpu_led').checked ? '1' : '0'),
     'panel_chain=' + encodeURIComponent(document.getElementById('panel_chain').value),
     'brightness=' + encodeURIComponent(document.getElementById('brightness').value)
   ];
@@ -264,6 +265,10 @@ document.getElementById('scene_id').addEventListener('change', () => {
 });
 
 document.getElementById('show_cpu').addEventListener('change', () => {
+  updateOptions().then(() => showToast('Display updated'));
+});
+
+document.getElementById('cpu_led').addEventListener('change', () => {
   updateOptions().then(() => showToast('Display updated'));
 });
 
