@@ -43,6 +43,7 @@
 #include "effects/CalendarScroll.h"
 #include "effects/WindDebris.h"
 #include "effects/Icicles.h"
+#include "effects/WarpSpace.h"
 
 namespace {
 // =========================================================================
@@ -364,6 +365,15 @@ std::unique_ptr<Scene> createScene(SceneId id, MatrixPanel_I2S_DMA &display)
                 static_cast<uint8_t>(scene->number("Glint Speed", 6, 1, 20))
             );
             scene->add_effect<ShowTime>(current_time, XPOS_CENTER, YPOS_CENTER + 2, 0, 0, scene->color("Clock Color", Colors::WHITE), scene->font("Clock Font", TINY_WIDE_FONT), "yyyy-mm-dd hh:mm:ss");
+            break;
+
+        case SceneId::WarpSpaceScene:
+            scene->add_effect<WarpSpace>(
+                static_cast<uint8_t>(scene->number("Star Count", 130, 20, 220)),
+                static_cast<uint8_t>(scene->number("Warp Speed", 6, 1, 20)),
+                scene->select("Auto Warp Surge", 1, { "Constant", "Surge" }) == 1,
+                scene->color("Warp Tint", color565(80, 190, 255))
+            );
             break;
 
         case SceneId::Birthday: {

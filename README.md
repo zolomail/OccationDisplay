@@ -18,7 +18,6 @@ To convert pngs to SDF atlasses:
 
     - More effects:
         Santa and sley
-        Stars warpspace
         Water/waves seen from side (with six axis could flow)
         Birthday flags
         Confetti
@@ -78,3 +77,4 @@ Done:
     - Add debug config checkbox to blink with neopixel if cpu load is too high
     - Allow setting outline color for for Hearts and Bubbles 
     - Leaves in the wind (fall)
+    - Stars warpspace
