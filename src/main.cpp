@@ -42,6 +42,7 @@
 #include "effects/TreeSlice.h"
 #include "effects/CalendarScroll.h"
 #include "effects/WindDebris.h"
+#include "effects/Icicles.h"
 
 namespace {
 // =========================================================================
@@ -351,6 +352,18 @@ std::unique_ptr<Scene> createScene(SceneId id, MatrixPanel_I2S_DMA &display)
             scene->add_effect<SDFEffect>(SDF_LEAF, color565(235, 140, 15), 130, 12, 0.40f, 210.0f, -2.0f,  7,  6, 0, true);
             scene->add_effect<SDFEffect>(SDF_LEAF, color565(180,  45, 20), 165,  6, 0.38f, 300.0f,  1.5f,  9,  4, 0, true);
             scene->add_effect<ShowTime>(current_time, XPOS_CENTER, 2, 0, 0, scene->color("Clock Color", color565(255, 225, 160)), scene->font("Clock Font", TINY_WIDE_FONT), "yyyy-mm-dd hh:mm:ss");
+            break;
+
+        case SceneId::IciclesScene:
+            scene->add_effect<ClearScreen>(scene->color("Background Color", color565(0, 4, 16)));
+            scene->add_effect<Stars>(20);
+            scene->add_effect<SnowScape>(static_cast<uint8_t>(scene->number("Snow Flakes", 25, 0, 200)), static_cast<int16_t>(scene->number("Snow Height", 6, 1, 20)));
+            scene->add_effect<Icicles>(
+                static_cast<uint8_t>(scene->number("Icicle Length", 14, 4, 24)),
+                scene->color("Ice Color", color565(80, 185, 255)),
+                static_cast<uint8_t>(scene->number("Glint Speed", 6, 1, 20))
+            );
+            scene->add_effect<ShowTime>(current_time, XPOS_CENTER, YPOS_CENTER + 2, 0, 0, scene->color("Clock Color", Colors::WHITE), scene->font("Clock Font", TINY_WIDE_FONT), "yyyy-mm-dd hh:mm:ss");
             break;
 
         case SceneId::Birthday: {

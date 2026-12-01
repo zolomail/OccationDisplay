@@ -245,7 +245,6 @@ function updateOptions() {
     'show_ip=' + (document.getElementById('show_ip').checked ? '1' : '0'),
     'show_cpu=' + (document.getElementById('show_cpu').checked ? '1' : '0'),
     'cpu_led=' + (document.getElementById('cpu_led').checked ? '1' : '0'),
-    'panel_chain=' + encodeURIComponent(document.getElementById('panel_chain').value),
     'brightness=' + encodeURIComponent(document.getElementById('brightness').value)
   ];
   document.querySelectorAll('.pcal').forEach(el => {
@@ -276,8 +275,12 @@ document.getElementById('show_ip').addEventListener('change', () => {
   updateOptions().then(() => showToast('Display updated'));
 });
 
-document.getElementById('panel_chain').addEventListener('change', () => {
-  updateOptions().then(() => showToast('Saved (reset to apply)'));
+document.getElementById('panel_chain').addEventListener('change', (e) => {
+  fetch('/options', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: 'panel_chain=' + encodeURIComponent(e.target.value)
+  }).then(() => showToast('Saved (reset to apply)'));
 });
 
 const brtEl = document.getElementById('brightness');
