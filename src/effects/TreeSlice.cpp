@@ -5,15 +5,6 @@
 
 namespace {
 
-inline uint16_t scaleRgb565(uint16_t c, uint8_t scale)
-{
-	if (scale >= 255) return c;
-	uint32_t r = (((c >> 11) & 0x1F) * scale + 128) >> 8;
-	uint32_t g = (((c >> 5) & 0x3F) * scale + 128) >> 8;
-	uint32_t b = ((c & 0x1F) * scale + 128) >> 8;
-	return static_cast<uint16_t>((r << 11) | (g << 5) | b);
-}
-
 inline uint32_t hashU32(uint32_t x)
 {
 	x ^= x >> 16;
@@ -321,6 +312,5 @@ void TreeSlice::render()
 		drawBauble(bx, by, b.radius, b.color, w, h);
 	}
 
-	auto *hub75 = static_cast<MatrixPanel_I2S_DMA *>(&m_matrix);
-	FastHub75::drawRGBBitmap(*hub75, 0, 0, m_fb.data(), nullptr, w, h, false);
+	FastHub75::blitRgb565(m_matrix, m_fb.data());
 }

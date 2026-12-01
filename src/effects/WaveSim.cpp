@@ -2,21 +2,6 @@
 #include "FastHub75.h"
 #include <cmath>
 
-namespace {
-
-// Fast inline Xorshift32 PRNG
-inline uint32_t fastRand(uint32_t& state)
-{
-	uint32_t x = state;
-	x ^= x << 13;
-	x ^= x >> 17;
-	x ^= x << 5;
-	state = x;
-	return x;
-}
-
-} // namespace
-
 WaveSim::WaveSim(
 	Adafruit_GFX &matrix,
 	uint16_t drop_interval,
@@ -40,9 +25,8 @@ WaveSim::WaveSim(
 	m_buf_b(static_cast<size_t>(m_width + 2) * (m_height + 2), 0)
 {
 	// Extract 8-bit RGB from water_color to build a 256-entry shaded palette
-	const uint8_t base_r = static_cast<uint8_t>(((water_color >> 11) & 0x1F) * 255 / 31);
-	const uint8_t base_g = static_cast<uint8_t>(((water_color >> 5) & 0x3F) * 255 / 63);
-	const uint8_t base_b = static_cast<uint8_t>((water_color & 0x1F) * 255 / 31);
+	uint8_t base_r, base_g, base_b;
+	unpackRgb565(water_color, base_r, base_g, base_b);
 
 	for (int i = 0; i < 256; ++i) {
 		uint8_t r = 0, g = 0, b = 0;
@@ -175,8 +159,7 @@ void WaveSim::render()
 		fb[static_cast<size_t>(boat_y) * w + boat_x] = 0xFFFF;
 	}
 
-	auto* hub75 = static_cast<MatrixPanel_I2S_DMA*>(&m_matrix);
-	FastHub75::drawRGBBitmap(*hub75, 0, 0, fb, nullptr, w, h, false);
+	FastHub75::blitRgb565(m_matrix, fb);
 
 	// Swap buffers for the next frame
 	m_flip = !m_flip;

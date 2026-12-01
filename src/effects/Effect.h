@@ -49,6 +49,41 @@ static constexpr uint16_t color565(uint8_t r, uint8_t g, uint8_t b)
 	return ((r & 0xF8) << 8) | ((g & 0xFC) << 3) | (b >> 3);
 }
 
+inline void unpackRgb565(uint16_t c, uint8_t &r, uint8_t &g, uint8_t &b)
+{
+	r = static_cast<uint8_t>(((c >> 11) & 0x1F) * 255 / 31);
+	g = static_cast<uint8_t>(((c >> 5)  & 0x3F) * 255 / 63);
+	b = static_cast<uint8_t>(( c        & 0x1F) * 255 / 31);
+}
+
+inline uint16_t scaleRgb565(uint16_t c, uint8_t scale)
+{
+	if (scale == 255) return c;
+	const uint32_t r = (((c >> 11) & 0x1F) * scale + 128) >> 8;
+	const uint32_t g = (((c >> 5)  & 0x3F) * scale + 128) >> 8;
+	const uint32_t b = (( c        & 0x1F) * scale + 128) >> 8;
+	return static_cast<uint16_t>((r << 11) | (g << 5) | b);
+}
+
+inline void buildFadeLut(uint16_t color, uint16_t out_lut[256])
+{
+	uint8_t r8, g8, b8;
+	unpackRgb565(color, r8, g8, b8);
+	for (int a = 0; a < 256; ++a) {
+		out_lut[a] = color565((r8 * a) >> 8, (g8 * a) >> 8, (b8 * a) >> 8);
+	}
+}
+
+inline uint32_t fastRand(uint32_t &state)
+{
+	uint32_t x = state;
+	x ^= x << 13;
+	x ^= x >> 17;
+	x ^= x << 5;
+	state = x;
+	return x;
+}
+
 class Effect
 {
 public:

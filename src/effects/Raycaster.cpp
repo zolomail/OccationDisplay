@@ -65,15 +65,6 @@ inline uint16_t sampleWallTexel(uint8_t wall_type, int tx, int ty)
 	}
 }
 
-inline uint16_t shadeRgb565(uint16_t c, uint8_t scale)
-{
-	if (scale == 255) return c;
-	uint32_t r = (((c >> 11) & 0x1F) * scale + 128) >> 8;
-	uint32_t g = (((c >> 5) & 0x3F) * scale + 128) >> 8;
-	uint32_t b = ((c & 0x1F) * scale + 128) >> 8;
-	return static_cast<uint16_t>((r << 11) | (g << 5) | b);
-}
-
 inline bool isBlocked(float x, float y)
 {
 	constexpr float margin = 0.24f;
@@ -324,11 +315,10 @@ void Raycaster::render()
 		for (int y = draw_start; y <= draw_end; ++y) {
 			const int ty = static_cast<int>(tex_pos) & (TEX_SIZE - 1);
 			tex_pos += tex_step;
-			*col_ptr = shadeRgb565(sampleWallTexel(wall_type, tx, ty), shade_u8);
+			*col_ptr = scaleRgb565(sampleWallTexel(wall_type, tx, ty), shade_u8);
 			col_ptr += w;
 		}
 	}
 
-	auto *hub75 = static_cast<MatrixPanel_I2S_DMA *>(&m_matrix);
-	FastHub75::drawRGBBitmap(*hub75, 0, 0, m_fb.data(), nullptr, w, h, false);
+	FastHub75::blitRgb565(m_matrix, m_fb.data());
 }

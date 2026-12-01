@@ -179,12 +179,7 @@ Hearts::Hearts(Adafruit_GFX &matrix, int16_t count, uint16_t outline_color) :
 	Effect(matrix),
 	m_hearts(count, {m_matrix.width(), m_matrix.height()})
 {
-	const uint8_t r8 = static_cast<uint8_t>(((outline_color >> 11) & 0x1F) * 255 / 31);
-	const uint8_t g8 = static_cast<uint8_t>(((outline_color >> 5) & 0x3F) * 255 / 63);
-	const uint8_t b8 = static_cast<uint8_t>((outline_color & 0x1F) * 255 / 31);
-	for (int a = 0; a < 256; ++a) {
-		m_lut[a] = color565((r8 * a) >> 8, (g8 * a) >> 8, (b8 * a) >> 8);
-	}
+	buildFadeLut(outline_color, m_lut);
 	// Generate 160 sample points along a plump, rounded half-heart curve:
 	//   1. Upper circular lobe centered at (0.48, -0.32) with radius 0.56
 	//      from top cleft angle (-149 deg) around to outer cheek (+22 deg)

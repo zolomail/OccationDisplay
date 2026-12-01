@@ -1,4 +1,5 @@
 #include "Calendar.h"
+#include "JsonCursor.h"
 
 #include <HTTPClient.h>
 #include <Preferences.h>
@@ -37,87 +38,6 @@ uint8_t clampHorizon(int v)
 	if (v > 14) return 14;
 	return static_cast<uint8_t>(v);
 }
-
-// Minimal JSON array parser for [{"title":"...","start":123,"end":456,"allDay":false}, ...]
-struct JsonCursor {
-	const char* p;
-	const char* end;
-
-	void skipWs() {
-		while (p < end && (*p == ' ' || *p == '\t' || *p == '\r' || *p == '\n')) ++p;
-	}
-	bool consume(char ch) {
-		skipWs();
-		if (p < end && *p == ch) { ++p; return true; }
-		return false;
-	}
-	bool parseString(String& out) {
-		skipWs();
-		if (p >= end || *p != '"') return false;
-		++p;
-		out = "";
-		while (p < end && *p != '"') {
-			if (*p == '\\' && p + 1 < end) {
-				++p;
-				if (*p == 'u' && p + 4 < end) {
-					char hex[5] = { p[1], p[2], p[3], p[4], 0 };
-					out += static_cast<char>(strtoul(hex, nullptr, 16) & 0xFF);
-					p += 5;
-				} else {
-					out += *p++;
-				}
-			} else {
-				out += *p++;
-			}
-		}
-		if (p >= end || *p != '"') return false;
-		++p;
-		return true;
-	}
-	bool parseInt64(int64_t& out) {
-		skipWs();
-		if (p >= end) return false;
-		char* endptr = nullptr;
-		out = strtoll(p, &endptr, 10);
-		if (endptr == p) return false;
-		p = endptr;
-		return true;
-	}
-	bool parseBool(bool& out) {
-		skipWs();
-		if (p + 4 <= end && strncmp(p, "true", 4) == 0) { p += 4; out = true; return true; }
-		if (p + 5 <= end && strncmp(p, "false", 5) == 0) { p += 5; out = false; return true; }
-		return false;
-	}
-	bool skipValue() {
-		skipWs();
-		if (p >= end) return false;
-		if (*p == '"') { String tmp; return parseString(tmp); }
-		if (*p == '{') {
-			++p;
-			if (consume('}')) return true;
-			while (true) {
-				String k;
-				if (!parseString(k) || !consume(':') || !skipValue()) return false;
-				if (consume(',')) continue;
-				return consume('}');
-			}
-		}
-		if (*p == '[') {
-			++p;
-			if (consume(']')) return true;
-			while (true) {
-				if (!skipValue()) return false;
-				if (consume(',')) continue;
-				return consume(']');
-			}
-		}
-		while (p < end && *p != ',' && *p != '}' && *p != ']' && !isspace(static_cast<unsigned char>(*p))) {
-			++p;
-		}
-		return true;
-	}
-};
 
 bool parseEventsJson(const String& json, std::vector<CalendarEvent>& out)
 {

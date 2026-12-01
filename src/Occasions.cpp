@@ -1,4 +1,5 @@
 #include "Occasions.h"
+#include "JsonCursor.h"
 
 #include <Preferences.h>
 #include <freertos/FreeRTOS.h>
@@ -240,84 +241,6 @@ void saveToPrefsLocked()
     }
     prefs.end();
 }
-
-// Minimal JSON parser for our own occasion array schema
-struct JsonCursor {
-    const char* p;
-    const char* end;
-
-    void skipWs() {
-        while (p < end && (*p == ' ' || *p == '\t' || *p == '\r' || *p == '\n')) ++p;
-    }
-    bool consume(char ch) {
-        skipWs();
-        if (p < end && *p == ch) { ++p; return true; }
-        return false;
-    }
-    bool parseString(String& out) {
-        skipWs();
-        if (p >= end || *p != '"') return false;
-        ++p;
-        out = "";
-        while (p < end && *p != '"') {
-            if (*p == '\\' && p + 1 < end) {
-                ++p;
-                if (*p == 'u' && p + 4 < end) {
-                    char hex[5] = { p[1], p[2], p[3], p[4], 0 };
-                    out += static_cast<char>(strtoul(hex, nullptr, 16) & 0xFF);
-                    p += 5;
-                } else {
-                    out += *p++;
-                }
-            } else {
-                out += *p++;
-            }
-        }
-        if (p >= end || *p != '"') return false;
-        ++p;
-        return true;
-    }
-    bool parseInt(long& out) {
-        skipWs();
-        if (p >= end) return false;
-        char* endptr = nullptr;
-        out = strtol(p, &endptr, 10);
-        if (endptr == p) return false;
-        p = endptr;
-        return true;
-    }
-    bool skipValue() {
-        skipWs();
-        if (p >= end) return false;
-        if (*p == '"') {
-            String tmp;
-            return parseString(tmp);
-        }
-        if (*p == '{') {
-            ++p;
-            if (consume('}')) return true;
-            while (true) {
-                String k;
-                if (!parseString(k) || !consume(':') || !skipValue()) return false;
-                if (consume(',')) continue;
-                return consume('}');
-            }
-        }
-        if (*p == '[') {
-            ++p;
-            if (consume(']')) return true;
-            while (true) {
-                if (!skipValue()) return false;
-                if (consume(',')) continue;
-                return consume(']');
-            }
-        }
-        while (p < end && *p != ',' && *p != '}' && *p != ']' && !isspace(static_cast<unsigned char>(*p))) {
-            ++p;
-        }
-        return true;
-    }
-};
 
 uint8_t clampU8(long v, long lo, long hi)
 {

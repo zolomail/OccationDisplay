@@ -8,14 +8,6 @@ namespace {
 
 constexpr float DEG_TO_RAD_F = 0.017453292519943295f;
 
-inline uint16_t scaleRgb565(uint16_t c, uint8_t alpha)
-{
-    const uint32_t r = (((c >> 11) & 0x1F) * alpha) >> 8;
-    const uint32_t g = (((c >> 5)  & 0x3F) * alpha) >> 8;
-    const uint32_t b = (( c        & 0x1F) * alpha) >> 8;
-    return static_cast<uint16_t>((r << 11) | (g << 5) | b);
-}
-
 inline int32_t sampleSdfBilinearQ4(
     const int8_t *data,
     int32_t w,

@@ -26,6 +26,13 @@ public:
         bool use_transparency
     );
 
+    // Full-screen opaque RGB565 framebuffer blit from any Effect's m_matrix.
+    static inline void blitRgb565(Adafruit_GFX &gfx, const uint16_t *bitmap)
+    {
+        auto *hub75 = static_cast<MatrixPanel_I2S_DMA *>(&gfx);
+        drawRGBBitmap(*hub75, 0, 0, bitmap, nullptr, gfx.width(), gfx.height(), false);
+    }
+
     // Fast row-buffered direct DMA blitter for 16-bit RGB565 bitmaps with 8-bit per-pixel alpha (0..255).
     static void drawRGBABitmap(
         MatrixPanel_I2S_DMA &panel,

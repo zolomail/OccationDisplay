@@ -4,16 +4,6 @@
 
 namespace {
 
-inline uint32_t fastRand(uint32_t& state)
-{
-	uint32_t x = state;
-	x ^= x << 13;
-	x ^= x >> 17;
-	x ^= x << 5;
-	state = x;
-	return x;
-}
-
 void applyFont(Adafruit_GFX &gfx, uint8_t font)
 {
 	switch (font) {
@@ -216,6 +206,5 @@ void BumpMap::render()
 		}
 	}
 
-	auto* hub75 = static_cast<MatrixPanel_I2S_DMA*>(&m_matrix);
-	FastHub75::drawRGBBitmap(*hub75, 0, 0, fb, nullptr, w, h, false);
+	FastHub75::blitRgb565(m_matrix, fb);
 }

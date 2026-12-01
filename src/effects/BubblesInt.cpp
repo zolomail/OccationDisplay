@@ -155,12 +155,7 @@ BubblesInt::BubblesInt(Adafruit_GFX &matrix, int16_t count, uint16_t outline_col
 	Effect(matrix),
 	m_bubbles(count, {m_matrix.width(), m_matrix.height()})	// Copy constructor abuse
 {
-	const uint8_t r8 = static_cast<uint8_t>(((outline_color >> 11) & 0x1F) * 255 / 31);
-	const uint8_t g8 = static_cast<uint8_t>(((outline_color >> 5) & 0x3F) * 255 / 63);
-	const uint8_t b8 = static_cast<uint8_t>((outline_color & 0x1F) * 255 / 31);
-	for (int a = 0; a < 256; ++a) {
-		m_lut[a] = color565((r8 * a) >> 8, (g8 * a) >> 8, (b8 * a) >> 8);
-	}
+	buildFadeLut(outline_color, m_lut);
 }
 
 void BubblesInt::render()

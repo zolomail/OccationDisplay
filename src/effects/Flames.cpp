@@ -48,17 +48,6 @@ constexpr uint16_t DOOM_PALETTE[PALETTE_SIZE] = {
 	color565(255, 255, 255)  // 36: White-hot source
 };
 
-// Ultra-fast inline Xorshift32 PRNG (avoids ESP32 hardware TRNG entropy stalls)
-inline uint32_t fastRand(uint32_t& state)
-{
-	uint32_t x = state;
-	x ^= x << 13;
-	x ^= x >> 17;
-	x ^= x << 5;
-	state = x;
-	return x;
-}
-
 } // namespace
 
 Flames::Flames(
@@ -83,9 +72,8 @@ Flames::Flames(
 		std::copy_n(DOOM_PALETTE, PALETTE_SIZE, m_palette);
 		m_palette[0] = m_bg_color;
 	} else {
-		const uint8_t br = static_cast<uint8_t>(((flame_color >> 11) & 0x1F) * 255 / 31);
-		const uint8_t bg = static_cast<uint8_t>(((flame_color >> 5) & 0x3F) * 255 / 63);
-		const uint8_t bb = static_cast<uint8_t>((flame_color & 0x1F) * 255 / 31);
+		uint8_t br, bg, bb;
+		unpackRgb565(flame_color, br, bg, bb);
 		m_palette[0] = m_bg_color;
 		for (uint8_t i = 1; i < PALETTE_SIZE; ++i) {
 			if (i <= 24) {
@@ -154,6 +142,5 @@ void Flames::render()
 	const size_t bottom_row = static_cast<size_t>(m_height - 1) * m_width;
 	std::fill_n(fb + bottom_row, m_width, m_palette[MAX_HEAT]);
 
-	auto* hub75 = static_cast<MatrixPanel_I2S_DMA*>(&m_matrix);
-	FastHub75::drawRGBBitmap(*hub75, 0, 0, fb, nullptr, m_width, m_height, false);
+	FastHub75::blitRgb565(m_matrix, fb);
 }
