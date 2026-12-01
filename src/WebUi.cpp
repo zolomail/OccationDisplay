@@ -5,6 +5,8 @@
 #include <LittleFS.h>
 #include <Preferences.h>
 #include <esp_https_server.h>
+#include <freertos/FreeRTOS.h>
+#include <freertos/semphr.h>
 #include <utility>
 #include <vector>
 #include "Weather.h"
@@ -45,8 +47,9 @@ constexpr char SERVER_KEY_PEM[] =
 
 httpd_handle_t http_server  = nullptr;
 httpd_handle_t https_server = nullptr;
-DNSServer      dns_server;
-Preferences    prefs;
+DNSServer         dns_server;
+Preferences       prefs;
+SemaphoreHandle_t web_mutex = nullptr;
 
 String wifi_ssid     = DEFAULT_SSID;
 String wifi_password = DEFAULT_PASS;
@@ -218,8 +221,10 @@ String htmlEscape(const String& s)
 
 bool readFsFile(const char* path, String& out)
 {
+    if (web_mutex) xSemaphoreTake(web_mutex, portMAX_DELAY);
     File f = LittleFS.open(path, "r");
     if (!f || f.isDirectory()) {
+        if (web_mutex) xSemaphoreGive(web_mutex);
         return false;
     }
     const size_t sz = f.size();
@@ -233,6 +238,7 @@ bool readFsFile(const char* path, String& out)
         out += buf;
     }
     f.close();
+    if (web_mutex) xSemaphoreGive(web_mutex);
     return true;
 }
 
@@ -277,14 +283,32 @@ String renderTemplate(const char* path, const std::vector<std::pair<String, Stri
 
 esp_err_t serveStaticFile(httpd_req_t* req, const char* path, const char* content_type)
 {
-    String content;
-    if (!readFsFile(path, content)) {
+    if (web_mutex) xSemaphoreTake(web_mutex, portMAX_DELAY);
+    File f = LittleFS.open(path, "r");
+    if (!f || f.isDirectory()) {
+        if (web_mutex) xSemaphoreGive(web_mutex);
         httpd_resp_send_err(req, HTTPD_404_NOT_FOUND, "File not found");
         return ESP_FAIL;
     }
+
     httpd_resp_set_type(req, content_type);
     httpd_resp_set_hdr(req, "Cache-Control", "no-cache");
-    return httpd_resp_send(req, content.c_str(), content.length());
+
+    char buf[1024];
+    esp_err_t err = ESP_OK;
+    while (f.available()) {
+        const int n = f.readBytes(buf, sizeof(buf));
+        if (n <= 0) break;
+        err = httpd_resp_send_chunk(req, buf, n);
+        if (err != ESP_OK) break;
+    }
+    f.close();
+    if (web_mutex) xSemaphoreGive(web_mutex);
+
+    if (err == ESP_OK) {
+        return httpd_resp_send_chunk(req, nullptr, 0);
+    }
+    return err;
 }
 
 // GET /style.css
@@ -782,6 +806,9 @@ void loadPrefsOnce()
 
 void begin()
 {
+    if (!web_mutex) {
+        web_mutex = xSemaphoreCreateMutex();
+    }
     // Load persisted settings from NVS flash (survives reflashing)
     loadPrefsOnce();
 
@@ -793,6 +820,7 @@ void begin()
     http_cfg.server_port      = 80;
     http_cfg.ctrl_port        = 32768;
     http_cfg.core_id          = 0;
+    http_cfg.stack_size       = 8192;
     http_cfg.max_uri_handlers = 16;
     http_cfg.lru_purge_enable = true;
     if (httpd_start(&http_server, &http_cfg) == ESP_OK) {
@@ -805,6 +833,7 @@ void begin()
     https_cfg.port_secure      = 443;
     https_cfg.httpd.ctrl_port  = 32769;
     https_cfg.httpd.core_id    = 0;
+    https_cfg.httpd.stack_size = 10240;
     https_cfg.httpd.max_open_sockets = 4;
     https_cfg.httpd.max_uri_handlers = 16;
     https_cfg.httpd.lru_purge_enable = true;
