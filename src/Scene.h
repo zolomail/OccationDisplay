@@ -35,6 +35,7 @@ enum class SceneId : uint8_t {
 	StPatricksDay,
 	Easter,
 	CalendarScene,
+	Autumn,
 	None	// Must be last
 };
 

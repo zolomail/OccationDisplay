@@ -19,7 +19,8 @@ public:
         float angular_vel_deg = 0.0f,
         int16_t dx = 0,
         int16_t dy = 0,
-        float outline_px = 1.5f
+        float outline_px = 1.5f,
+        bool wrap_around = false
     );
 
     ~SDFEffect() override = default;
@@ -33,6 +34,7 @@ public:
     void setAngle(float angle_deg) { m_angle_deg = angle_deg; }
     void setAngularVelocity(float vel_deg) { m_angular_vel_deg = vel_deg; }
     void setOutlineWidth(float outline_px) { m_outline_px = (outline_px > 0.0f) ? outline_px : 0.0f; }
+    void setWrapAround(bool enable) { m_wrap_around = enable; }
 
 private:
     SdfAtlas m_atlas;
@@ -45,6 +47,7 @@ private:
     float    m_angle_deg{0.0f};
     float    m_angular_vel_deg{0.0f};
     float    m_outline_px{1.5f};
+    bool     m_wrap_around{false};
 
     std::vector<uint16_t> m_scratch_rgb;
     std::vector<uint8_t>  m_scratch_mask;

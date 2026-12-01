@@ -41,6 +41,7 @@
 #include "effects/Raycaster.h"
 #include "effects/TreeSlice.h"
 #include "effects/CalendarScroll.h"
+#include "effects/WindDebris.h"
 
 namespace {
 // =========================================================================
@@ -338,6 +339,20 @@ std::unique_ptr<Scene> createScene(SceneId id, MatrixPanel_I2S_DMA &display)
             scene->add_effect<Blood>();
             break;
 
+        case SceneId::Autumn:
+            scene->add_effect<FlyingPng>("/bitmaps/autumn_bg.png", 0, 0, 0, 0, false, false);
+            scene->add_effect<WindDebris>(
+                static_cast<uint8_t>(scene->number("Wind Debris", 35, 0, 80)),
+                static_cast<uint8_t>(scene->number("Wind Speed", 5, 1, 15))
+            );
+            scene->add_effect<SDFEffect>(SDF_LEAF, color565(220,  30, 15),  18,  2, 0.36f,  15.0f,  2.1f,  8,  4, 0, true);
+            scene->add_effect<SDFEffect>(SDF_LEAF, color565(255, 100, 10),  52,  8, 0.42f,  80.0f, -1.7f,  6,  5, 0, true);
+            scene->add_effect<SDFEffect>(SDF_LEAF, color565(255, 200, 20),  92,  4, 0.34f, 140.0f,  2.6f, 10,  3, 0, true);
+            scene->add_effect<SDFEffect>(SDF_LEAF, color565(235, 140, 15), 130, 12, 0.40f, 210.0f, -2.0f,  7,  6, 0, true);
+            scene->add_effect<SDFEffect>(SDF_LEAF, color565(180,  45, 20), 165,  6, 0.38f, 300.0f,  1.5f,  9,  4, 0, true);
+            scene->add_effect<ShowTime>(current_time, XPOS_CENTER, 2, 0, 0, scene->color("Clock Color", color565(255, 225, 160)), scene->font("Clock Font", TINY_WIDE_FONT), "yyyy-mm-dd hh:mm:ss");
+            break;
+
         case SceneId::Birthday: {
             const int age = current_year - scene->number("Birth Year", 2016, 1900, 2100);
             scene->add_effect<ClearScreen>(scene->color("Background Color", Colors::BLACK));
@@ -397,13 +412,11 @@ std::unique_ptr<Scene> createScene(SceneId id, MatrixPanel_I2S_DMA &display)
 
         case SceneId::SDFTest: {
             scene->add_effect<ClearScreen>(scene->color("Background Color", Colors::BLACK));
-            static constexpr const SdfAtlas *SDF_ATLASES[] = {
-                &SDF_STAR, &SDF_SHAMROCK, &SDF_DIAMOND, &SDF_HEART
-            };
+            static constexpr const SdfAtlas *SDF_ATLASES[] = {&SDF_STAR, &SDF_SHAMROCK, &SDF_DIAMOND, &SDF_HEART, &SDF_LEAF};
             const uint8_t atlas_idx = scene->select("Atlas", 0, {
-                "Star", "Shamrock", "Diamond", "Heart"
+                "Star", "Shamrock", "Diamond", "Heart", "Leaf"
             });
-            const SdfAtlas& atlas = *SDF_ATLASES[atlas_idx < 4 ? atlas_idx : 0];
+            const SdfAtlas& atlas = *SDF_ATLASES[atlas_idx < 5 ? atlas_idx : 0];
             const float scale = static_cast<float>(scene->number("Scale (%)", 100, 25, 200)) / 100.0f;
             const float spin = static_cast<float>(scene->number("Spin Speed", 2, -15, 15));
             const float outline = static_cast<float>(scene->number("Outline (x0.5px)", 3, 0, 12)) * 0.5f;

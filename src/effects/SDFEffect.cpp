@@ -50,7 +50,8 @@ SDFEffect::SDFEffect(
     float angular_vel_deg,
     int16_t dx,
     int16_t dy,
-    float outline_px
+    float outline_px,
+    bool wrap_around
 ) :
     Effect(matrix),
     m_atlas(atlas),
@@ -60,7 +61,8 @@ SDFEffect::SDFEffect(
     m_scale((scale > 0.05f) ? scale : 0.05f),
     m_angle_deg(angle_deg),
     m_angular_vel_deg(angular_vel_deg),
-    m_outline_px((outline_px > 0.0f) ? outline_px : 0.0f)
+    m_outline_px((outline_px > 0.0f) ? outline_px : 0.0f),
+    m_wrap_around(wrap_around)
 {
     setPosition(x, y);
 }
@@ -220,14 +222,25 @@ void SDFEffect::render()
         else if (m_angle_deg < 0.0f) m_angle_deg += 360.0f;
     }
 
-    if (m_dx != 0) {
-        const int16_t nx = (m_x + m_dx) >> 4;
-        if (nx < 0 || nx >= panel_w) m_dx = -m_dx;
-        m_x += m_dx;
-    }
-    if (m_dy != 0) {
-        const int16_t ny = (m_y + m_dy) >> 4;
-        if (ny < 0 || ny >= panel_h) m_dy = -m_dy;
-        m_y += m_dy;
-    }
+    auto advanceAxis = [this](int16_t &pos, int16_t &vel, int16_t margin, int16_t display_size) {
+        if (vel == 0) return;
+        if (m_wrap_around) {
+            pos += vel;
+            const int16_t px = pos >> 4;
+            if (vel > 0 && px >= display_size + margin) {
+                pos = static_cast<int16_t>(-margin) << 4;
+            } else if (vel < 0 && px <= -margin) {
+                pos = static_cast<int16_t>(display_size + margin) << 4;
+            }
+        } else {
+            const int16_t next_px = (pos + vel) >> 4;
+            if (next_px < 0 || next_px >= display_size) vel = -vel;
+            pos += vel;
+        }
+    };
+
+    const int16_t margin_x = static_cast<int16_t>(ceilf(aw * 0.5f * m_scale)) + 2;
+    const int16_t margin_y = static_cast<int16_t>(ceilf(ah * 0.5f * m_scale)) + 2;
+    advanceAxis(m_x, m_dx, margin_x, panel_w);
+    advanceAxis(m_y, m_dy, margin_y, panel_h);
 }
