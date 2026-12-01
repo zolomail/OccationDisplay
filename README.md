@@ -23,7 +23,6 @@ To convert pngs to SDF atlasses:
         Birthday flags
         Confetti
         Full screen weather
-            Leaves in the wind (fall)
             Heavy rain and wind
             lightning
             Summerday (fields trees birds)
@@ -78,3 +77,4 @@ Done:
     - Show events from calendar (eg google calendar)
     - Add debug config checkbox to blink with neopixel if cpu load is too high
     - Allow setting outline color for for Hearts and Bubbles 
+    - Leaves in the wind (fall)
