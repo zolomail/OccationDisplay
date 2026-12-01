@@ -5,7 +5,6 @@
 
 #include <WiFi.h>
 #include <LittleFS.h>
-//#define PIXEL_COLOR_DEPTH_BITS 6
 #include <ESP32-HUB75-MatrixPanel-I2S-DMA.h>
 
 // Custom Scene, Service & Effect Headers

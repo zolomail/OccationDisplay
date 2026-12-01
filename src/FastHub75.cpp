@@ -41,7 +41,7 @@ void FastHub75::drawRGBBitmap(
     const int16_t panel_w = panel.width();
     const int16_t panel_h = panel.height();
     const uint8_t rows_per_frame = panel_h / 2; // 16 for a 32-high matrix
-    const uint8_t color_depth = 8;
+    constexpr uint8_t color_depth = PIXEL_COLOR_DEPTH_BITS;
 
     // 2D Screen Clipping
     const int16_t start_y = std::max<int16_t>(0, y);
@@ -67,9 +67,8 @@ void FastHub75::drawRGBBitmap(
         ESP32_I2S_DMA_STORAGE_TYPE *base_ptr = rowStruct->data.get();
         const uint16_t stride = rowStruct->width;
 
-        // Fetch row pointers for all 8 bitplanes ONCE per row
-        ESP32_I2S_DMA_STORAGE_TYPE *plane_ptrs[8];
-        #pragma GCC unroll 8
+        // Fetch row pointers for all bitplanes ONCE per row
+        ESP32_I2S_DMA_STORAGE_TYPE *plane_ptrs[color_depth];
         for (uint8_t d = 0; d < color_depth; ++d) {
             plane_ptrs[d] = base_ptr + (d * stride);
         }
@@ -166,7 +165,7 @@ void FastHub75::drawRGBABitmap(
     const int16_t panel_w = panel.width();
     const int16_t panel_h = panel.height();
     const uint8_t rows_per_frame = panel_h / 2;
-    const uint8_t color_depth = 8;
+    constexpr uint8_t color_depth = PIXEL_COLOR_DEPTH_BITS;
 
     const int16_t start_y = std::max<int16_t>(0, y);
     const int16_t end_y   = std::min<int16_t>(panel_h, y + h);
@@ -189,8 +188,7 @@ void FastHub75::drawRGBABitmap(
         ESP32_I2S_DMA_STORAGE_TYPE *base_ptr = rowStruct->data.get();
         const uint16_t stride = rowStruct->width;
 
-        ESP32_I2S_DMA_STORAGE_TYPE *plane_ptrs[8];
-        #pragma GCC unroll 8
+        ESP32_I2S_DMA_STORAGE_TYPE *plane_ptrs[color_depth];
         for (uint8_t d = 0; d < color_depth; ++d) {
             plane_ptrs[d] = base_ptr + (d * stride);
         }
@@ -261,7 +259,7 @@ void FastHub75::applyPanelCalibration(
 
     const int16_t panel_w = panel.width();
     const uint8_t rows_per_frame = panel.height() / 2;
-    const uint8_t color_depth = 8;
+    constexpr uint8_t color_depth = PIXEL_COLOR_DEPTH_BITS;
     const uint16_t rgb_both_clear = BITMASK_RGB1_CLEAR & BITMASK_RGB2_CLEAR;
 
     for (size_t p_idx = 0; p_idx < panel_count; ++p_idx) {
@@ -284,8 +282,7 @@ void FastHub75::applyPanelCalibration(
             ESP32_I2S_DMA_STORAGE_TYPE *base_ptr = rowStruct->data.get();
             const uint16_t stride = rowStruct->width;
 
-            ESP32_I2S_DMA_STORAGE_TYPE *plane_ptrs[8];
-            #pragma GCC unroll 8
+            ESP32_I2S_DMA_STORAGE_TYPE *plane_ptrs[color_depth];
             for (uint8_t d = 0; d < color_depth; ++d) {
                 plane_ptrs[d] = base_ptr + (d * stride);
             }
