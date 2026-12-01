@@ -64,9 +64,9 @@ void HeartParticle::move()
 	}
 }
 
-void HeartParticle::render(Adafruit_GFX &matrix, const uint16_t sdf[64][64])
+void HeartParticle::render(Adafruit_GFX &matrix, const uint16_t sdf[64][64], const uint16_t lut[256])
 {
-	drawHeartAntialized(matrix, sdf);
+	drawHeartAntialized(matrix, sdf, lut);
 
 	// Glossy white/rose highlight inside the upper-left circular lobe
 	const int32_t offset_x = (m_r * 11) / 24;
@@ -74,7 +74,7 @@ void HeartParticle::render(Adafruit_GFX &matrix, const uint16_t sdf[64][64])
 	fillHighlightAntialized(matrix, m_x - offset_x, m_y - offset_y, std::max<int32_t>(m_r / 4, 180));
 }
 
-void HeartParticle::drawHeartAntialized(Adafruit_GFX &matrix, const uint16_t sdf[64][64])
+void HeartParticle::drawHeartAntialized(Adafruit_GFX &matrix, const uint16_t sdf[64][64], const uint16_t lut[256])
 {
 	const int32_t margin = m_r + 384; // m_r + 1.5 px margin
 	const int16_t x_min  = static_cast<int16_t>(std::max<int32_t>((m_x - margin) >> 8, 0));
@@ -126,7 +126,7 @@ void HeartParticle::drawHeartAntialized(Adafruit_GFX &matrix, const uint16_t sdf
 			if (pixel_dist < HALF_STROKE) {
 				// Smooth tent filter: 255 at exact heart curve (pixel_dist == 0), fading to 0 at HALF_STROKE
 				const uint8_t alpha = static_cast<uint8_t>(((HALF_STROKE - pixel_dist) * 255) / HALF_STROKE);
-				matrix.drawPixel(px, py, color565(alpha, alpha >> 4, alpha >> 3));
+				matrix.drawPixel(px, py, lut[alpha]);
 			}
 		}
 	}
@@ -175,10 +175,16 @@ void HeartParticle::fillHighlightAntialized(Adafruit_GFX &matrix, int32_t cx, in
 	}
 }
 
-Hearts::Hearts(Adafruit_GFX &matrix, int16_t count) :
+Hearts::Hearts(Adafruit_GFX &matrix, int16_t count, uint16_t outline_color) :
 	Effect(matrix),
 	m_hearts(count, {m_matrix.width(), m_matrix.height()})
 {
+	const uint8_t r8 = static_cast<uint8_t>(((outline_color >> 11) & 0x1F) * 255 / 31);
+	const uint8_t g8 = static_cast<uint8_t>(((outline_color >> 5) & 0x3F) * 255 / 63);
+	const uint8_t b8 = static_cast<uint8_t>((outline_color & 0x1F) * 255 / 31);
+	for (int a = 0; a < 256; ++a) {
+		m_lut[a] = color565((r8 * a) >> 8, (g8 * a) >> 8, (b8 * a) >> 8);
+	}
 	// Generate 160 sample points along a plump, rounded half-heart curve:
 	//   1. Upper circular lobe centered at (0.48, -0.32) with radius 0.56
 	//      from top cleft angle (-149 deg) around to outer cheek (+22 deg)
@@ -249,6 +255,6 @@ void Hearts::render()
 		{
 			heart.reset(m_matrix.width(), m_matrix.height());
 		}
-		heart.render(m_matrix, m_sdf);
+		heart.render(m_matrix, m_sdf, m_lut);
 	}
 }

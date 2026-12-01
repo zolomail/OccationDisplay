@@ -14,7 +14,6 @@ To convert pngs to SDF atlasses:
     .\convert_sdf.cmd
 
 #TODO:
-    - Allow setting outline color for for Hearts and Bubbles 
     - Custom scenes where you can select one background effect (clearScreen, flames, wavesim, Bumpmap ) and up to 5 additional (other effects)
 
     - More effects:
@@ -78,3 +77,4 @@ Done:
     - Make wifi retry connect after fail every 30 secs if a valid ssid / pwd exists
     - Show events from calendar (eg google calendar)
     - Add debug config checkbox to blink with neopixel if cpu load is too high
+    - Allow setting outline color for for Hearts and Bubbles 

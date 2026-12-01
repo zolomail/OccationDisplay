@@ -46,14 +46,14 @@ void BubbleInt::move()
 //	m_r += 8;	// Bubble inflate?
 }
 
-void BubbleInt::render(Adafruit_GFX &matrix)
+void BubbleInt::render(Adafruit_GFX &matrix, const uint16_t lut[256])
 {
-	drawCircleAntialized(matrix);
+	drawCircleAntialized(matrix, lut);
 	const int32_t offset = (m_r * 2) / 5;
 	fillCircleAntialized(matrix, m_x - offset, m_y - offset, m_r / 5);
 }
 
-void BubbleInt::drawCircleAntialized(Adafruit_GFX &matrix)
+void BubbleInt::drawCircleAntialized(Adafruit_GFX &matrix, const uint16_t lut[256])
 {
 //	matrix.drawPixel(m_x>>8, m_y>>8, color565(255, 0, 0));
 	int32_t rr = (m_r+128)*(m_r+128);
@@ -75,17 +75,17 @@ void BubbleInt::drawCircleAntialized(Adafruit_GFX &matrix)
 
 		if(xe > 0){
 			xe = fastSqrt(xe);
-			drawFragment(matrix, x_l, m_x - xe, pixel_y>>8, yy);
-			drawFragment(matrix, m_x + xe, x_r, pixel_y>>8, yy);
+			drawFragment(matrix, x_l, m_x - xe, pixel_y>>8, yy, lut);
+			drawFragment(matrix, m_x + xe, x_r, pixel_y>>8, yy, lut);
 		}else{
-			drawFragment(matrix, x_l, x_r, pixel_y>>8, yy);
+			drawFragment(matrix, x_l, x_r, pixel_y>>8, yy, lut);
 		}
 		yy += yyy;
 		yyy += yyyy;
 	}
 }
 
-void BubbleInt::drawFragment(Adafruit_GFX &matrix, int32_t x1, int32_t x2, int16_t pixel_y, const int32_t yy)
+void BubbleInt::drawFragment(Adafruit_GFX &matrix, int32_t x1, int32_t x2, int16_t pixel_y, const int32_t yy, const uint16_t lut[256])
 {
 	if(x2<0 || x1>>8>=matrix.width())
 		return;
@@ -99,13 +99,10 @@ void BubbleInt::drawFragment(Adafruit_GFX &matrix, int32_t x1, int32_t x2, int16
 	for(; pixel_x <= std::min<int32_t>(x2>>8,matrix.width()-1)<<8; pixel_x+= 0x100)
 	{
 		int32_t dist = ((fastSqrt(xx + yy) - m_r) * 361) >> 8; // 1.41 makes lines less fat in the x direction
-		if(abs(dist) > 256)
-	 	{
-			// matrix.drawPixel(pixel_x>>8, pixel_y, color565(255, 0, 0));
-		}else if(dist < 0){
-			matrix.drawPixel(pixel_x>>8, pixel_y, color565((dist>>2)&0x3F, (dist>>1)&0x7F, dist&0xFF));
-		}else{
-			matrix.drawPixel(pixel_x>>8, pixel_y, color565(((256 - dist)>>2)&0x3F, ((256 - dist)>>1)&0x7F, (256 - dist)&0xFF));
+		const int32_t adist = abs(dist);
+		if (adist <= 256) {
+			const uint8_t a = static_cast<uint8_t>(std::min<int32_t>(255, 256 - adist));
+			matrix.drawPixel(pixel_x >> 8, pixel_y, lut[a]);
 		}
 		xx += xxx;
 		xxx += xxxx;
@@ -154,10 +151,16 @@ void BubbleInt::fillCircleAntialized(Adafruit_GFX &matrix, int32_t cx, int32_t c
 	}
 }
 
-BubblesInt::BubblesInt(Adafruit_GFX &matrix, int16_t count) :
+BubblesInt::BubblesInt(Adafruit_GFX &matrix, int16_t count, uint16_t outline_color) :
 	Effect(matrix),
 	m_bubbles(count, {m_matrix.width(), m_matrix.height()})	// Copy constructor abuse
 {
+	const uint8_t r8 = static_cast<uint8_t>(((outline_color >> 11) & 0x1F) * 255 / 31);
+	const uint8_t g8 = static_cast<uint8_t>(((outline_color >> 5) & 0x3F) * 255 / 63);
+	const uint8_t b8 = static_cast<uint8_t>((outline_color & 0x1F) * 255 / 31);
+	for (int a = 0; a < 256; ++a) {
+		m_lut[a] = color565((r8 * a) >> 8, (g8 * a) >> 8, (b8 * a) >> 8);
+	}
 }
 
 void BubblesInt::render()
@@ -170,7 +173,7 @@ void BubblesInt::render()
 		{
 			bubble.reset(m_matrix.width(), m_matrix.height());
 		}
-		bubble.render(m_matrix);
+		bubble.render(m_matrix, m_lut);
 	}
 //	time = millis() - time;
 //	m_matrix.setCursor(0, 0);
