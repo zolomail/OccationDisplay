@@ -50,6 +50,129 @@ function saveSceneConfig(reset) {
   });
 }
 
+function hexToRgb(hex) {
+  const m = /^#?([0-9a-f]{6})$/i.exec(String(hex || '').trim());
+  if (!m) return [255, 255, 255];
+  const n = parseInt(m[1], 16);
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+}
+
+function rgbToHex(r, g, b) {
+  return '#' + [r, g, b].map(v => Math.max(0, Math.min(255, v | 0)).toString(16).padStart(2, '0')).join('');
+}
+
+const COLOR_PRESETS = [
+  '#000000', '#404040', '#808080', '#ffffff', '#ff0000', '#ff4500',
+  '#ff8c00', '#ffd700', '#ffff00', '#7fff00', '#00ff00', '#00fa9a',
+  '#00ffff', '#008cff', '#0000ff', '#6a0dad', '#aa00ff', '#ff00ff',
+  '#ff1493', '#ff69b4', '#8b4513', '#ffdab9', '#002040', '#100020'
+];
+
+let activeColorTarget = null;
+let colorThrottleTimer = null;
+
+function initColorModal() {
+  const modal = document.getElementById('color-modal');
+  const presetsBox = document.getElementById('color-presets');
+  const preview = document.getElementById('cm-preview');
+  const hexIn = document.getElementById('cm-hex');
+  const sr = document.getElementById('cm-r');
+  const sg = document.getElementById('cm-g');
+  const sb = document.getElementById('cm-b');
+  const vr = document.getElementById('cm-vr');
+  const vg = document.getElementById('cm-vg');
+  const vb = document.getElementById('cm-vb');
+
+  if (!modal || !presetsBox) return;
+
+  presetsBox.innerHTML = COLOR_PRESETS.map(c =>
+    '<button type="button" class="color-preset" data-c="' + c + '" style="background:' + c + ';" aria-label="' + c + '"></button>'
+  ).join('');
+
+  const applyToTarget = (hex, live) => {
+    preview.style.background = hex;
+    hexIn.value = hex;
+    if (!activeColorTarget) return;
+    activeColorTarget.swatch.style.background = hex;
+    activeColorTarget.hexEl.value = hex;
+    if (live) {
+      if (!colorThrottleTimer) {
+        colorThrottleTimer = setTimeout(() => { colorThrottleTimer = null; activeColorTarget.onLive(); }, 90);
+      }
+    } else {
+      activeColorTarget.onLive();
+    }
+  };
+
+  const syncSliders = (r, g, b) => {
+    sr.value = r; sg.value = g; sb.value = b;
+    vr.textContent = r; vg.textContent = g; vb.textContent = b;
+  };
+
+  presetsBox.querySelectorAll('.color-preset').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const [r, g, b] = hexToRgb(btn.dataset.c);
+      syncSliders(r, g, b);
+      applyToTarget(btn.dataset.c, false);
+    });
+  });
+
+  [sr, sg, sb].forEach(s => {
+    s.addEventListener('input', () => {
+      const r = Number(sr.value), g = Number(sg.value), b = Number(sb.value);
+      vr.textContent = r; vg.textContent = g; vb.textContent = b;
+      applyToTarget(rgbToHex(r, g, b), true);
+    });
+    s.addEventListener('change', () => {
+      applyToTarget(rgbToHex(Number(sr.value), Number(sg.value), Number(sb.value)), false);
+    });
+  });
+
+  hexIn.addEventListener('input', () => {
+    if (/^#[0-9a-f]{6}$/i.test(hexIn.value.trim())) {
+      const [r, g, b] = hexToRgb(hexIn.value);
+      syncSliders(r, g, b);
+      applyToTarget(rgbToHex(r, g, b), false);
+    }
+  });
+
+  const close = () => { modal.hidden = true; activeColorTarget = null; };
+  document.getElementById('btn-color-close').addEventListener('click', close);
+  modal.addEventListener('click', (e) => { if (e.target === modal) close(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !modal.hidden) close(); });
+}
+
+function openColorModal(label, swatch, hexEl, onLive) {
+  const modal = document.getElementById('color-modal');
+  if (!modal) return;
+  activeColorTarget = { swatch, hexEl, onLive };
+  document.getElementById('color-modal-title').textContent = label || 'Pick Color';
+  const [r, g, b] = hexToRgb(hexEl.value);
+  const hex = rgbToHex(r, g, b);
+  document.getElementById('cm-r').value = r;
+  document.getElementById('cm-g').value = g;
+  document.getElementById('cm-b').value = b;
+  document.getElementById('cm-vr').textContent = r;
+  document.getElementById('cm-vg').textContent = g;
+  document.getElementById('cm-vb').textContent = b;
+  document.getElementById('cm-preview').style.background = hex;
+  document.getElementById('cm-hex').value = hex;
+  modal.hidden = false;
+}
+
+function wireColorFields(container, onLiveChange) {
+  container.querySelectorAll('.color-field').forEach(cf => {
+    const swatch = cf.querySelector('.color-swatch');
+    const hexEl = cf.querySelector('.color-hex');
+    swatch.addEventListener('click', () => openColorModal(cf.dataset.label, swatch, hexEl, onLiveChange));
+    hexEl.addEventListener('input', () => {
+      if (/^#[0-9a-f]{6}$/i.test(hexEl.value.trim())) {
+        swatch.style.background = hexEl.value.trim();
+      }
+    });
+  });
+}
+
 function renderParamFields(container, params, prefix) {
   let h = '';
   for (const p of params) {
@@ -57,8 +180,17 @@ function renderParamFields(container, params, prefix) {
     const l = escHtml(p.l);
     const id = prefix + k;
     if (p.t === 'color') {
-      h += '<div class="field-inline"><label for="' + id + '">' + l + '</label>' +
-           '<input id="' + id + '" type="color" data-k="' + k + '" value="' + escHtml(p.v) + '"></div>';
+      const [r, g, b] = hexToRgb(p.v);
+      const hex = rgbToHex(r, g, b);
+      h += '<div class="color-field" data-label="' + l + '">' +
+             '<div class="field-inline" style="margin-bottom:0;">' +
+               '<label for="' + id + '">' + l + '</label>' +
+               '<div class="color-controls">' +
+                 '<button type="button" class="color-swatch" style="background:' + hex + ';" aria-label="Adjust ' + l + '"></button>' +
+                 '<input id="' + id + '" type="text" class="color-hex" data-k="' + k + '" value="' + hex + '" maxlength="7" spellcheck="false">' +
+               '</div>' +
+             '</div>' +
+           '</div>';
     } else if (p.t === 'text') {
       h += '<div class="field"><label for="' + id + '">' + l + '</label>' +
            '<input id="' + id + '" data-k="' + k + '" value="' + escHtml(p.v) + '"></div>';
@@ -196,7 +328,9 @@ function loadSceneConfig() {
         '</div>';
 
       if (params.length) {
-        renderParamFields(document.getElementById('scene-fields'), params, 'f_');
+        const fieldsEl = document.getElementById('scene-fields');
+        renderParamFields(fieldsEl, params, 'f_');
+        wireColorFields(fieldsEl, () => saveSceneConfig(false));
         box.querySelectorAll('#scene-fields [data-k]').forEach(el => el.addEventListener('change', () => saveSceneConfig(false)));
       }
       document.getElementById('occ-easter').addEventListener('change', (e) => {
@@ -461,6 +595,7 @@ document.getElementById('btn-occ-reset').addEventListener('click', () => {
   });
 });
 
+initColorModal();
 loadSceneConfig();
 loadOccasions();
 

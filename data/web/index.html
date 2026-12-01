@@ -163,6 +163,25 @@
     </div>
   </div>
 
+  <div id="color-modal" class="modal" hidden role="dialog" aria-modal="true" aria-labelledby="color-modal-title">
+    <div class="modal-card">
+      <h2 id="color-modal-title">Pick Color</h2>
+      <div id="color-presets" class="color-presets"></div>
+      <div class="color-modal-preview">
+        <span id="cm-preview" class="color-swatch"></span>
+        <input id="cm-hex" type="text" class="color-hex" maxlength="7" spellcheck="false" aria-label="Hex color">
+      </div>
+      <div class="color-sliders" style="margin-top:10px;">
+        <label for="cm-r">R <span id="cm-vr">0</span></label><input type="range" id="cm-r" min="0" max="255" value="0">
+        <label for="cm-g">G <span id="cm-vg">0</span></label><input type="range" id="cm-g" min="0" max="255" value="0">
+        <label for="cm-b">B <span id="cm-vb">0</span></label><input type="range" id="cm-b" min="0" max="255" value="0">
+      </div>
+      <div class="actions">
+        <button type="button" id="btn-color-close" class="btn btn-primary">Done</button>
+      </div>
+    </div>
+  </div>
+
   <div id="toast" class="toast" aria-live="polite"></div>
   <script src="/app.js?v=9"></script>
 </body>
