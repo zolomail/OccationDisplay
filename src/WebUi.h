@@ -10,6 +10,7 @@ void begin();
 void handleClient();
 void reconnectStation();
 void setWifiStatus(const char* status);
+void resetShowIp();
 
 bool     isApReady();
 uint32_t apUpMs();

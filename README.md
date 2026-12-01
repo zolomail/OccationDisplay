@@ -14,7 +14,8 @@ To convert pngs to SDF atlasses:
     .\convert_sdf.cmd
 
 #TODO:
-    - Custom scenes where you can select one background effect (clearScreen, flames, wavesim, Bumpmap ) and up to 5 additional (other effects)
+    - Fix weather icons
+    - Fix moon icons
 
     - More effects:
         Santa and sley
@@ -39,6 +40,9 @@ To convert pngs to SDF atlasses:
         Wedding days
         Aniverseries
         Is it friday?
+
+    - Custom scenes where you can select one background effect (clearScreen, flames, wavesim, Bumpmap ) and up to 5 additional (other effects)
+
 
 
     

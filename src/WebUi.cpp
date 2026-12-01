@@ -71,6 +71,14 @@ PanelCalibration panel_cal[4];
 bool     prefs_loaded       = false;
 SceneId  selected_scene   = SceneId::None;
 
+void saveBoolPref(const char* key, bool value)
+{
+    Preferences p;
+    p.begin(PREFS_NS, false);
+    p.putBool(key, value);
+    p.end();
+}
+
 struct SceneOption {
     SceneId     id;
     const char* label;
@@ -426,6 +434,7 @@ esp_err_t handleOptionsHttp(httpd_req_t* req)
         const bool next = (val == "1");
         if (next != show_ip) {
             show_ip = next;
+            saveBoolPref("show_ip", show_ip);
             scene_dirty = true;
         }
     }
@@ -433,11 +442,16 @@ esp_err_t handleOptionsHttp(httpd_req_t* req)
         const bool next = (val == "1");
         if (next != show_cpu) {
             show_cpu = next;
+            saveBoolPref("show_cpu", show_cpu);
             scene_dirty = true;
         }
     }
     if (getFormArg(body, "cpu_led", val)) {
-        cpu_led = (val == "1");
+        const bool next = (val == "1");
+        if (next != cpu_led) {
+            cpu_led = next;
+            saveBoolPref("cpu_led", cpu_led);
+        }
     }
     if (getFormArg(body, "panel_chain", val)) {
         const int n = val.toInt();
@@ -804,6 +818,9 @@ void loadPrefsOnce()
         panel_cal[i].g = std::min<uint8_t>(100, prefs.getUChar(("p" + String(i) + "_g").c_str(), 100));
         panel_cal[i].b = std::min<uint8_t>(100, prefs.getUChar(("p" + String(i) + "_b").c_str(), 100));
     }
+    show_ip  = prefs.getBool("show_ip", true);
+    show_cpu = prefs.getBool("show_cpu", true);
+    cpu_led  = prefs.getBool("cpu_led", true);
     prefs.end();
     prefs_loaded = true;
 }
@@ -877,6 +894,15 @@ void setWifiStatus(const char* status)
     const String next = status ? String(status) : String("");
     if (next != wifi_err) {
         wifi_err = next;
+        scene_dirty = true;
+    }
+}
+
+void resetShowIp()
+{
+    if (!show_ip) {
+        show_ip = true;
+        saveBoolPref("show_ip", true);
         scene_dirty = true;
     }
 }

@@ -496,6 +496,7 @@ void renderScene(SceneId id, const std::vector<std::pair<String, String>>* scope
 void updateWifiBackground()
 {
     if (!WebUi::hasWifiCredentials()) {
+        WebUi::resetShowIp();
         return;
     }
 
@@ -536,6 +537,7 @@ void updateWifiBackground()
     if (retry_wait_start_ms == 0) {
         if (err_msg) {
             WebUi::setWifiStatus(err_msg);
+            WebUi::resetShowIp();
         }
         connect_start_ms    = 0;
         retry_wait_start_ms = millis();
