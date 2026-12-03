@@ -105,6 +105,19 @@ private:
 	std::vector<SceneParam>              m_params;
 };
 
+namespace Colors {
+	constexpr uint16_t BLACK  = color565(0, 0, 0);
+	constexpr uint16_t WHITE  = color565(255, 255, 255);
+	constexpr uint16_t RED    = color565(255, 0, 0);
+	constexpr uint16_t ORANGE = color565(255, 128, 0);
+	constexpr uint16_t YELLOW = color565(255, 255, 0);
+	constexpr uint16_t GREEN  = color565(0, 255, 0);
+	constexpr uint16_t CYAN   = color565(0, 255, 255);
+	constexpr uint16_t BLUE   = color565(0, 0, 255);
+	constexpr uint16_t PURPLE = color565(255, 0, 255);
+	constexpr uint16_t GREY   = color565(127, 127, 127);
+}
+
 namespace SceneParams {
 
 void setOverride(SceneId id, const String& key, const String& value);
