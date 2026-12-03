@@ -98,6 +98,7 @@ constexpr SceneOption SCENE_OPTIONS[] = {
     { SceneId::Easter,           "Easter"           },
     { SceneId::Autumn,           "Autumn"           },
     { SceneId::IciclesScene,     "Icicles"          },
+    { SceneId::SnowCrystals,     "Snow Crystals"    },
     { SceneId::NormalDays,       "NormalDays"       },
     { SceneId::Halloween,        "Halloween"        },
     { SceneId::Test,             "------"           },

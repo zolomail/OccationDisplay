@@ -11,9 +11,17 @@ constexpr uint16_t AUTUMN_DEBRIS_COLORS[] = {
 	color565(240, 185,  60), // pale amber
 };
 
+constexpr uint16_t WINTER_DEBRIS_COLORS[] = {
+	color565(255, 255, 255), // pure snow white
+	color565(175, 230, 255), // ice blue
+	color565(130, 210, 255), // frost cyan
+	color565(200, 215, 245), // silver ice
+	color565(100, 175, 240), // deep winter blue
+};
+
 } // namespace
 
-WindDebris::WindDebris(Adafruit_GFX &matrix, uint8_t count, uint8_t wind_speed)
+WindDebris::WindDebris(Adafruit_GFX &matrix, uint8_t count, uint8_t wind_speed, uint8_t theme)
 	: Effect(matrix),
 	  m_wind_speed(wind_speed < 1 ? 1 : wind_speed),
 	  m_rng_state(micros() | 1u)
@@ -21,6 +29,11 @@ WindDebris::WindDebris(Adafruit_GFX &matrix, uint8_t count, uint8_t wind_speed)
 	const int16_t w = std::max<int16_t>(1, m_matrix.width());
 	const int16_t h = std::max<int16_t>(1, m_matrix.height());
 	m_particles.reserve(count);
+
+	const uint16_t* palette = (theme == 1) ? WINTER_DEBRIS_COLORS : AUTUMN_DEBRIS_COLORS;
+	const size_t pal_len = (theme == 1)
+		? (sizeof(WINTER_DEBRIS_COLORS) / sizeof(WINTER_DEBRIS_COLORS[0]))
+		: (sizeof(AUTUMN_DEBRIS_COLORS) / sizeof(AUTUMN_DEBRIS_COLORS[0]));
 
 	for (uint8_t i = 0; i < count; ++i) {
 		const uint32_t r1 = fastRand(m_rng_state);
@@ -31,7 +44,7 @@ WindDebris::WindDebris(Adafruit_GFX &matrix, uint8_t count, uint8_t wind_speed)
 		p.vx    = static_cast<int16_t>(140 + (r2 & 0xFF)); // ~0.55..1.55 px/frame base
 		p.vy    = static_cast<int16_t>(static_cast<int32_t>((r2 >> 8) & 0x7F) - 48); // slight flutter
 		p.len   = ((r2 >> 15) & 3) == 0 ? 2 : 1;
-		p.color = AUTUMN_DEBRIS_COLORS[(r2 >> 17) % (sizeof(AUTUMN_DEBRIS_COLORS) / sizeof(AUTUMN_DEBRIS_COLORS[0]))];
+		p.color = palette[(r2 >> 17) % pal_len];
 		m_particles.push_back(p);
 	}
 }

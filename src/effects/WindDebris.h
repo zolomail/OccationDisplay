@@ -11,7 +11,8 @@ public:
 	WindDebris(
 		Adafruit_GFX &matrix,
 		uint8_t count = 35,
-		uint8_t wind_speed = 5
+		uint8_t wind_speed = 5,
+		uint8_t theme = 0
 	);
 
 	void render() override;

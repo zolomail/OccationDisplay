@@ -41,7 +41,7 @@
 
 namespace {
 
-constexpr char DEFAULT_SCROLL[] = "put your text here now --- \x80\x80\x80 --- ";
+constexpr char DEFAULT_SCROLL[] = "put your own text here --- \x80\x80\x80 --- ";
 
 std::unique_ptr<Scene> s_active_scene;
 SceneId                s_active_scene_id = SceneId::None;
@@ -318,6 +318,24 @@ std::unique_ptr<Scene> createScene(SceneId id, Adafruit_GFX& display, tm& curren
                 static_cast<uint8_t>(scene->number("Aurora Speed", 5, 1, 15))
             );
             break;
+
+        case SceneId::SnowCrystals: {
+            scene->add_effect<ClearScreen>(scene->color("Background Color", color565(0, 6, 20)));
+            scene->add_effect<WindDebris>(
+                static_cast<uint8_t>(scene->number("Wind Debris", 40, 0, 80)),
+                static_cast<uint8_t>(scene->number("Wind Speed", 4, 1, 15)),
+                1
+            );
+            const float outline = static_cast<float>(scene->number("Outline (x0.1px)", 5, 0, 20)) * 0.1f;
+            scene->add_effect<SDFEffect>(SDF_SNOWFLAKE1, color565(235, 248, 255),  18,  5, 0.48f,  10.0f,  1.4f,  6,  3, outline, true);
+            scene->add_effect<SDFEffect>(SDF_SNOWFLAKE2, color565(120, 215, 255),  56, 18, 0.34f,  45.0f, -1.8f,  8,  2, outline, true);
+            scene->add_effect<SDFEffect>(SDF_SNOWFLAKE3, color565(255, 255, 255),  96,  8, 0.54f,  90.0f,  1.1f,  5,  4, outline, true);
+            scene->add_effect<SDFEffect>(SDF_SNOWFLAKE4, color565(175, 205, 255), 138, 22, 0.38f, 150.0f, -1.5f,  7,  3, outline, true);
+            scene->add_effect<SDFEffect>(SDF_SNOWFLAKE5, color565(150, 240, 255), 174, 12, 0.30f, 220.0f,  2.1f,  9,  2, outline, true);
+            scene->add_effect<ShowTime>(current_time, XPOS_CENTER, 2, 0, 0, scene->color("Clock Color", Colors::WHITE), scene->font("Clock Font", TINY_WIDE_FONT), "yyyy-mm-dd hh:mm:ss");
+            scene->add_effect<ScrollText>(scene->text("Scroll Text", DEFAULT_SCROLL), YPOS_BOTTOM, -10, scene->color("Scroll Color", Colors::ORANGE), scene->font("Scroll Font", TINY_WIDE_FONT));
+            break;
+        }
 
         case SceneId::Birthday: {
             const int age = current_year - scene->number("Birth Year", 2016, 1900, 2100);
