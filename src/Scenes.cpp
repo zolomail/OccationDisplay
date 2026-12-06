@@ -46,10 +46,14 @@ constexpr char DEFAULT_SCROLL[] = "put your own text here --- \x80\x80\x80 --- "
 std::unique_ptr<Scene> s_active_scene;
 SceneId                s_active_scene_id = SceneId::None;
 
-std::unique_ptr<Scene> createScene(SceneId id, Adafruit_GFX& display, tm& current_time)
+std::unique_ptr<Scene> createScene(
+    SceneId id,
+    Adafruit_GFX& display,
+    tm& current_time,
+    const std::vector<std::pair<String, String>>* scoped_params)
 {
     const int current_year = (current_time.tm_year >= 120) ? (current_time.tm_year + 1900) : 2020;
-    auto scene = std::make_unique<Scene>(id, display);
+    auto scene = std::make_unique<Scene>(id, display, scoped_params);
 
     switch (id) {
         case SceneId::Welcome:
@@ -100,6 +104,8 @@ std::unique_ptr<Scene> createScene(SceneId id, Adafruit_GFX& display, tm& curren
                 static_cast<float>(scene->number("Boat Speed", 45, 1, 150)) * 0.001f,
                 static_cast<uint8_t>(scene->number("Damping", 1, 1, 10))
             );
+            scene->add_effect<ScrollText>(scene->text("Scroll Text", DEFAULT_SCROLL), YPOS_BOTTOM, -10, scene->color("Scroll Color", Colors::RED), scene->font("Scroll Font", TINY_WIDE_FONT));
+
             break;
 
         case SceneId::BumpMapEffect:
@@ -437,9 +443,7 @@ void render(
     if (!s_active_scene || id != s_active_scene_id || scoped_changed || WebUi::consumeSceneDirty()) {
         s_active_scene.reset(); // Release existing scene's RAM before allocating the next
         active_scoped_params = scoped_params ? *scoped_params : std::vector<std::pair<String, String>>{};
-        SceneParams::setScopedOverrides(scoped_params);
-        s_active_scene    = createScene(id, display, current_time);
-        SceneParams::setScopedOverrides(nullptr);
+        s_active_scene    = createScene(id, display, current_time, scoped_params);
         s_active_scene_id = id;
         SceneParams::publishActive(id, s_active_scene->params());
     }

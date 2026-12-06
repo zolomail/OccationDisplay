@@ -66,7 +66,8 @@ class Scene
 {
 public:
 	Scene() = default;
-	Scene(SceneId id, Adafruit_GFX& display) : m_id(id), m_display(&display) {}
+	Scene(SceneId id, Adafruit_GFX& display, const std::vector<std::pair<String, String>>* scoped_overrides = nullptr)
+		: m_id(id), m_display(&display), m_scoped_overrides(scoped_overrides) {}
 
 	template<typename T, typename... Args>
 	void add_effect(Args&&... args)
@@ -100,10 +101,11 @@ public:
 	uint8_t  select(const char* label, uint8_t default_val, const std::vector<const char*>& options);
 
 private:
-	SceneId                              m_id      = SceneId::None;
-	Adafruit_GFX*                        m_display = nullptr;
-	std::vector<std::shared_ptr<Effect>> m_effects;
-	std::vector<SceneParam>              m_params;
+	SceneId                                        m_id               = SceneId::None;
+	Adafruit_GFX*                                  m_display          = nullptr;
+	const std::vector<std::pair<String, String>>*  m_scoped_overrides = nullptr;
+	std::vector<std::shared_ptr<Effect>>           m_effects;
+	std::vector<SceneParam>                        m_params;
 };
 
 namespace Colors {
@@ -123,7 +125,6 @@ namespace SceneParams {
 
 void setOverride(SceneId id, const String& key, const String& value);
 void clearOverrides(SceneId id);
-void setScopedOverrides(const std::vector<std::pair<String, String>>* params);
 void publishActive(SceneId id, const std::vector<SceneParam>& params);
 bool getActive(SceneId expected_id, std::vector<SceneParam>& out_params);
 
