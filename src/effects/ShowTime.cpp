@@ -155,9 +155,31 @@ String ShowTime::getFormattedCountdown()
 	const long mins  = rem / 60L;
 	const long secs  = rem % 60L;
 
-	char buf[32];
-	snprintf(buf, sizeof(buf), "%ldd %02ld:%02ld:%02ld", days, hours, mins, secs);
-	return String(buf);
+	String lower = m_format;
+	lower.toLowerCase();
+
+	String out;
+	out.reserve(m_format.length() + 8);
+	const size_t n = lower.length();
+	for (size_t i = 0; i < n;) {
+		if (matchToken(lower, i, "dd")) {
+			out += String(days);
+			i += 2;
+		} else if (matchToken(lower, i, "hh")) {
+			append2(out, static_cast<int>(hours));
+			i += 2;
+		} else if (matchToken(lower, i, "mm")) {
+			append2(out, static_cast<int>(mins));
+			i += 2;
+		} else if (matchToken(lower, i, "ss")) {
+			append2(out, static_cast<int>(secs));
+			i += 2;
+		} else {
+			out += m_format[i];
+			++i;
+		}
+	}
+	return out;
 }
 
 String ShowTime::getFormattedDate()

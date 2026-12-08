@@ -239,11 +239,15 @@ std::unique_ptr<Scene> createScene(
             break;
         }
 
-        case SceneId::ChristmasDays:
+        case SceneId::ChristmasDays: {
+            const int xmas_year = (current_time.tm_mon == 11 && current_time.tm_mday >= 25) ? (current_year + 1) : current_year;
+            const String xmas_target = String(xmas_year) + "-12-24 00:00:00";
             scene->add_effect<ClearScreen>(scene->color("Background Color", Colors::BLACK));
             scene->add_effect<SnowScape>(static_cast<uint8_t>(scene->number("Snow Flakes", 20, 0, 200)), static_cast<int16_t>(scene->number("Snow Height", 8, 1, 31)));
-            scene->add_effect<ShowTime>(current_time, XPOS_CENTER, YPOS_CENTER, 0, 0, scene->color("Clock Color", Colors::BLUE), scene->font("Clock Font", NORMAL_FONT), "yyyy-mm-dd hh:mm:ss");
+            scene->add_effect<ShowTime>(current_time, XPOS_CENTER, YPOS_1_QUART, 0, 0, scene->color("Clock Color", Colors::BLUE), scene->font("Clock Font", TINY_WIDE_FONT), "yyyy-mm-dd hh:mm:ss");
+            scene->add_effect<ShowTime>(current_time, XPOS_CENTER, YPOS_3_QUART, 0, 0, scene->color("Countdown Color", Colors::RED), scene->font("Countdown Font", TINY_WIDE_FONT), "dd days till christmas", xmas_target, "Merry Christmas!");
             break;
+        }
 
         case SceneId::ChristmasEve:
             scene->add_effect<ClearScreen>(scene->color("Background Color", Colors::BLACK));
