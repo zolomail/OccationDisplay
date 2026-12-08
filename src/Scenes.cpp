@@ -253,6 +253,7 @@ std::unique_ptr<Scene> createScene(
             scene->add_effect<Present>(-10, 7, 3, Colors::CYAN, Colors::RED);
             scene->add_effect<Present>(-15, 7, 5, Colors::WHITE, Colors::YELLOW);
             scene->add_effect<Present>(-35, 11, 9, Colors::PURPLE, Colors::GREEN);
+            scene->add_effect<FlyingPng>("/bitmaps/santa_sleigh.png", -64, 1, 14, 0, true, false, true);
             scene->add_effect<FlyingText>(scene->text("Message", "Merry Christmas"), 0, 0, 1, 1, scene->color("Message Color", Colors::RED), scene->font("Message Font", NORMAL_FONT));
             break;
 
