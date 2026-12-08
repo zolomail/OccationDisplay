@@ -379,6 +379,7 @@ function updateOptions() {
     'show_ip=' + (document.getElementById('show_ip').checked ? '1' : '0'),
     'show_cpu=' + (document.getElementById('show_cpu').checked ? '1' : '0'),
     'cpu_led=' + (document.getElementById('cpu_led').checked ? '1' : '0'),
+    'upside_down=' + (document.getElementById('upside_down').checked ? '1' : '0'),
     'brightness=' + encodeURIComponent(document.getElementById('brightness').value)
   ];
   document.querySelectorAll('.pcal').forEach(el => {
@@ -406,6 +407,10 @@ document.getElementById('cpu_led').addEventListener('change', () => {
 });
 
 document.getElementById('show_ip').addEventListener('change', () => {
+  updateOptions().then(() => showToast('Display updated'));
+});
+
+document.getElementById('upside_down').addEventListener('change', () => {
   updateOptions().then(() => showToast('Display updated'));
 });
 

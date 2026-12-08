@@ -40,6 +40,7 @@ void FastHub75::drawRGBBitmap(
 
     const int16_t panel_w = panel.width();
     const int16_t panel_h = panel.height();
+    const bool rot180 = (panel.getRotation() == 2);
     const uint8_t rows_per_frame = panel_h / 2; // 16 for a 32-high matrix
     constexpr uint8_t color_depth = PIXEL_COLOR_DEPTH_BITS;
 
@@ -59,9 +60,10 @@ void FastHub75::drawRGBBitmap(
         const uint16_t *bitmap_row = bitmap + (img_y * w);
         const uint8_t  *mask_row   = mask ? (mask + (img_y * mask_stride)) : nullptr;
 
-        const uint8_t sub_row = (py >= rows_per_frame) ? (py - rows_per_frame) : py;
-        const uint16_t bit_offset = (py >= rows_per_frame) ? BITS_RGB2_OFFSET : 0;
-        const uint16_t clear_mask = (py >= rows_per_frame) ? BITMASK_RGB2_CLEAR : BITMASK_RGB1_CLEAR;
+        const int16_t dst_y = rot180 ? (panel_h - 1 - py) : py;
+        const uint8_t sub_row = (dst_y >= rows_per_frame) ? (dst_y - rows_per_frame) : dst_y;
+        const uint16_t bit_offset = (dst_y >= rows_per_frame) ? BITS_RGB2_OFFSET : 0;
+        const uint16_t clear_mask = (dst_y >= rows_per_frame) ? BITMASK_RGB2_CLEAR : BITMASK_RGB1_CLEAR;
 
         auto &rowStruct = fb->rowBits[sub_row];
         ESP32_I2S_DMA_STORAGE_TYPE *base_ptr = rowStruct->data.get();
@@ -94,6 +96,7 @@ void FastHub75::drawRGBBitmap(
                     continue; // Skip transparent pixel
                 }
 
+                const int16_t dst_px = rot180 ? (panel_w - 1 - px) : px;
                 const uint16_t color = bitmap_row[img_x];
                 uint8_t r, g, b;
                 MatrixPanel_I2S_DMA::color565to888(color, r, g, b);
@@ -104,7 +107,7 @@ void FastHub75::drawRGBBitmap(
                 if ((r_comp | g_comp | b_comp) == 0) {
                     #pragma GCC unroll 8
                     for (uint8_t d = 0; d < color_depth; ++d) {
-                        plane_ptrs[d][px] &= clear_mask;
+                        plane_ptrs[d][dst_px] &= clear_mask;
                     }
                 } else {
                     #pragma GCC unroll 8
@@ -112,7 +115,7 @@ void FastHub75::drawRGBBitmap(
                         const uint16_t rgb_bits = (((b_comp >> d) & 1) << 2) |
                                                   (((g_comp >> d) & 1) << 1) |
                                                    ((r_comp >> d) & 1);
-                        plane_ptrs[d][px] = (plane_ptrs[d][px] & clear_mask) | (rgb_bits << bit_offset);
+                        plane_ptrs[d][dst_px] = (plane_ptrs[d][dst_px] & clear_mask) | (rgb_bits << bit_offset);
                     }
                 }
                 ++px;
@@ -121,6 +124,7 @@ void FastHub75::drawRGBBitmap(
             // Opaque path: no mask tests at all
             for (int16_t px = start_x; px < end_x; ++px) {
                 const int16_t img_x = px - x;
+                const int16_t dst_px = rot180 ? (panel_w - 1 - px) : px;
                 const uint16_t color = bitmap_row[img_x];
 
                 uint8_t r, g, b;
@@ -132,7 +136,7 @@ void FastHub75::drawRGBBitmap(
                 if ((r_comp | g_comp | b_comp) == 0) {
                     #pragma GCC unroll 8
                     for (uint8_t d = 0; d < color_depth; ++d) {
-                        plane_ptrs[d][px] &= clear_mask;
+                        plane_ptrs[d][dst_px] &= clear_mask;
                     }
                 } else {
                     #pragma GCC unroll 8
@@ -140,7 +144,7 @@ void FastHub75::drawRGBBitmap(
                         const uint16_t rgb_bits = (((b_comp >> d) & 1) << 2) |
                                                   (((g_comp >> d) & 1) << 1) |
                                                    ((r_comp >> d) & 1);
-                        plane_ptrs[d][px] = (plane_ptrs[d][px] & clear_mask) | (rgb_bits << bit_offset);
+                        plane_ptrs[d][dst_px] = (plane_ptrs[d][dst_px] & clear_mask) | (rgb_bits << bit_offset);
                     }
                 }
             }
@@ -164,6 +168,7 @@ void FastHub75::drawRGBABitmap(
 
     const int16_t panel_w = panel.width();
     const int16_t panel_h = panel.height();
+    const bool rot180 = (panel.getRotation() == 2);
     const uint8_t rows_per_frame = panel_h / 2;
     constexpr uint8_t color_depth = PIXEL_COLOR_DEPTH_BITS;
 
@@ -180,9 +185,10 @@ void FastHub75::drawRGBABitmap(
         const uint16_t *bitmap_row = bitmap + (img_y * w);
         const uint8_t  *alpha_row  = alpha  + (img_y * w);
 
-        const uint8_t sub_row = (py >= rows_per_frame) ? (py - rows_per_frame) : py;
-        const uint16_t bit_offset = (py >= rows_per_frame) ? BITS_RGB2_OFFSET : 0;
-        const uint16_t clear_mask = (py >= rows_per_frame) ? BITMASK_RGB2_CLEAR : BITMASK_RGB1_CLEAR;
+        const int16_t dst_y = rot180 ? (panel_h - 1 - py) : py;
+        const uint8_t sub_row = (dst_y >= rows_per_frame) ? (dst_y - rows_per_frame) : dst_y;
+        const uint16_t bit_offset = (dst_y >= rows_per_frame) ? BITS_RGB2_OFFSET : 0;
+        const uint16_t clear_mask = (dst_y >= rows_per_frame) ? BITMASK_RGB2_CLEAR : BITMASK_RGB1_CLEAR;
 
         auto &rowStruct = fb->rowBits[sub_row];
         ESP32_I2S_DMA_STORAGE_TYPE *base_ptr = rowStruct->data.get();
@@ -198,6 +204,7 @@ void FastHub75::drawRGBABitmap(
             const uint8_t a = alpha_row[img_x];
             if (a == 0) continue;
 
+            const int16_t dst_px = rot180 ? (panel_w - 1 - px) : px;
             uint8_t r, g, b;
             MatrixPanel_I2S_DMA::color565to888(bitmap_row[img_x], r, g, b);
             uint8_t r_comp = lumConvTab[r];
@@ -208,7 +215,7 @@ void FastHub75::drawRGBABitmap(
                 uint8_t bg_r = 0, bg_g = 0, bg_b = 0;
                 #pragma GCC unroll 8
                 for (uint8_t d = 0; d < color_depth; ++d) {
-                    const uint16_t wbits = plane_ptrs[d][px] >> bit_offset;
+                    const uint16_t wbits = plane_ptrs[d][dst_px] >> bit_offset;
                     bg_r |= ((wbits >> 0) & 1) << d;
                     bg_g |= ((wbits >> 1) & 1) << d;
                     bg_b |= ((wbits >> 2) & 1) << d;
@@ -222,7 +229,7 @@ void FastHub75::drawRGBABitmap(
             if ((r_comp | g_comp | b_comp) == 0) {
                 #pragma GCC unroll 8
                 for (uint8_t d = 0; d < color_depth; ++d) {
-                    plane_ptrs[d][px] &= clear_mask;
+                    plane_ptrs[d][dst_px] &= clear_mask;
                 }
             } else {
                 #pragma GCC unroll 8
@@ -230,7 +237,7 @@ void FastHub75::drawRGBABitmap(
                     const uint16_t rgb_bits = (((b_comp >> d) & 1) << 2) |
                                               (((g_comp >> d) & 1) << 1) |
                                                ((r_comp >> d) & 1);
-                    plane_ptrs[d][px] = (plane_ptrs[d][px] & clear_mask) | (rgb_bits << bit_offset);
+                    plane_ptrs[d][dst_px] = (plane_ptrs[d][dst_px] & clear_mask) | (rgb_bits << bit_offset);
                 }
             }
         }
@@ -258,6 +265,7 @@ void FastHub75::applyPanelCalibration(
     if (!fb) return;
 
     const int16_t panel_w = panel.width();
+    const bool rot180 = (panel.getRotation() == 2);
     const uint8_t rows_per_frame = panel.height() / 2;
     constexpr uint8_t color_depth = PIXEL_COLOR_DEPTH_BITS;
     const uint16_t rgb_both_clear = BITMASK_RGB1_CLEAR & BITMASK_RGB2_CLEAR;
@@ -266,9 +274,10 @@ void FastHub75::applyPanelCalibration(
         const PanelCalibration &pc = cal[p_idx];
         if (pc.r >= 100 && pc.g >= 100 && pc.b >= 100) continue;
 
-        const int16_t x_start = static_cast<int16_t>(p_idx * panel_res_x);
-        const int16_t x_end   = std::min<int16_t>(panel_w, static_cast<int16_t>((p_idx + 1) * panel_res_x));
-        if (x_start >= x_end) break;
+        const size_t phys_idx = rot180 ? (panel_count - 1 - p_idx) : p_idx;
+        const int16_t x_start = static_cast<int16_t>(phys_idx * panel_res_x);
+        const int16_t x_end   = std::min<int16_t>(panel_w, static_cast<int16_t>((phys_idx + 1) * panel_res_x));
+        if (x_start >= x_end) continue;
 
         uint8_t r_lut[256], g_lut[256], b_lut[256];
         for (int v = 0; v < 256; ++v) {

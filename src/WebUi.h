@@ -20,6 +20,7 @@ SceneId  selectedScene();
 bool     showIp();
 bool     showCpuLoad();
 bool     cpuLed();
+bool     upsideDown();
 uint16_t panelChain();
 uint8_t  brightness();
 const PanelCalibration* panelCalibrations();

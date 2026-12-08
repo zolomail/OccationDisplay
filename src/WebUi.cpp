@@ -62,6 +62,7 @@ bool     wifi_changed_qr_pending = false;
 bool     show_ip            = true;
 bool     show_cpu           = true;
 bool     cpu_led            = true;
+bool     upside_down        = false;
 bool     scene_dirty        = false;
 bool     reboot_pending   = false;
 uint16_t panel_chain        = 3;
@@ -404,6 +405,7 @@ esp_err_t handleRootHttp(httpd_req_t* req)
         { "SHOW_CPU_CHECKED",    show_cpu ? "checked" : "" },
         { "CPU_LED_CHECKED",     cpu_led ? "checked" : "" },
         { "SHOW_IP_CHECKED",     show_ip ? "checked" : "" },
+        { "UPSIDE_DOWN_CHECKED", upside_down ? "checked" : "" },
         { "PANEL_CHAIN_OPTIONS", panel_chain_html },
         { "BRIGHTNESS",          String(display_brightness) },
         { "PANEL_CAL_HTML",      panel_cal_html },
@@ -452,6 +454,14 @@ esp_err_t handleOptionsHttp(httpd_req_t* req)
         if (next != cpu_led) {
             cpu_led = next;
             saveBoolPref("cpu_led", cpu_led);
+        }
+    }
+    if (getFormArg(body, "upside_down", val)) {
+        const bool next = (val == "1");
+        if (next != upside_down) {
+            upside_down = next;
+            saveBoolPref("upside_down", upside_down);
+            scene_dirty = true;
         }
     }
     if (getFormArg(body, "panel_chain", val)) {
@@ -819,9 +829,10 @@ void loadPrefsOnce()
         panel_cal[i].g = std::min<uint8_t>(100, prefs.getUChar(("p" + String(i) + "_g").c_str(), 100));
         panel_cal[i].b = std::min<uint8_t>(100, prefs.getUChar(("p" + String(i) + "_b").c_str(), 100));
     }
-    show_ip  = prefs.getBool("show_ip", true);
-    show_cpu = prefs.getBool("show_cpu", true);
-    cpu_led  = prefs.getBool("cpu_led", true);
+    show_ip     = prefs.getBool("show_ip", true);
+    show_cpu    = prefs.getBool("show_cpu", true);
+    cpu_led     = prefs.getBool("cpu_led", true);
+    upside_down = prefs.getBool("upside_down", false);
     prefs.end();
     prefs_loaded = true;
 }
@@ -916,6 +927,7 @@ SceneId selectedScene()    { return selected_scene; }
 bool showIp()              { return show_ip; }
 bool showCpuLoad()         { return show_cpu; }
 bool cpuLed()              { return cpu_led; }
+bool upsideDown()          { loadPrefsOnce(); return upside_down; }
 uint16_t panelChain()      { loadPrefsOnce(); return panel_chain; }
 uint8_t brightness()       { loadPrefsOnce(); return display_brightness; }
 const PanelCalibration* panelCalibrations() { loadPrefsOnce(); return panel_cal; }

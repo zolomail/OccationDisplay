@@ -1,4 +1,4 @@
-﻿#include <Arduino.h>
+#include <Arduino.h>
 #include <Wire.h>
 #include <ctime>
 #include <memory>
@@ -170,6 +170,7 @@ void setup()
 
     dma_display.reset(new MatrixPanel_I2S_DMA(mxconfig));
     dma_display->begin();
+    dma_display->setRotation(WebUi::upsideDown() ? 2 : 0);
     dma_display->setBrightness8(WebUi::brightness());
     dma_display->fillScreen(Colors::BLACK);
 
@@ -339,6 +340,19 @@ void loop()
 
     const bool initial_ap_qr = !wifi_connected && !WebUi::hasClientRequested() && (millis() - WebUi::apUpMs() < 30000UL);
     const bool lost_wifi_qr  = ever_connected && !wifi_connected && (wifi_lost_ms != 0) && (millis() - wifi_lost_ms >= 60000UL);
+
+    static uint8_t clear_rot_frames = 0;
+    static bool    prev_upside_down = WebUi::upsideDown();
+    const bool     cur_upside_down  = WebUi::upsideDown();
+    if (cur_upside_down != prev_upside_down) {
+        prev_upside_down = cur_upside_down;
+        dma_display->setRotation(cur_upside_down ? 2 : 0);
+        clear_rot_frames = 2;
+    }
+    if (clear_rot_frames > 0) {
+        dma_display->fillScreen(Colors::BLACK);
+        --clear_rot_frames;
+    }
 
     if (!WebUi::isApReady()) {
         renderScene(SceneId::Welcome);
