@@ -45,6 +45,15 @@ private:
 		uint16_t color;
 	};
 
+	struct Stub {
+		float  y;
+		float  cos_theta;
+		float  sin_theta;
+		float  len;
+		float  tilt_y;
+		float  radius;
+	};
+
 	float    m_pan_speed;
 	float    m_rot_speed;
 	int16_t  m_tree_height;
@@ -54,12 +63,14 @@ private:
 	std::vector<Branch>        m_branches;
 	std::vector<VisibleBranch> m_vis;
 	std::vector<Bauble>        m_baubles;
+	std::vector<Stub>          m_stubs;
 	std::vector<uint16_t>      m_fb;
 
 	void initTree();
 	float coneRadiusAt(float tree_y, float body_top, float body_h, float max_r) const;
 	void drawStarRow(int fb_y, float local_y, float star_h, int cx, float cos_rot);
 	void drawTrunkRow(int fb_y, float trunk_r, int cx);
+	void drawStub(const Stub &st, float pan_y, float trunk_r, float depth, float sin_p, int cx, int w, int h);
 	void drawBranch(const VisibleBranch &vb, float pan_y, float body_top, float body_h, float max_r, int cx, int w, int h);
 	void drawBauble(int bx, int by, int r, uint16_t base_col, int w, int h);
 };

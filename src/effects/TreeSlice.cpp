@@ -42,9 +42,11 @@ void TreeSlice::initTree()
 {
 	m_branches.clear();
 	m_baubles.clear();
+	m_stubs.clear();
 
 	const float star_h = m_tree_height * STAR_HEIGHT_FRAC;
-	const float body_h = m_tree_height * (1.0f - STAR_HEIGHT_FRAC - TRUNK_HEIGHT_FRAC);
+	const float trunk_h = m_tree_height * TRUNK_HEIGHT_FRAC;
+	const float body_h = m_tree_height - star_h - trunk_h;
 
 	constexpr int whorls = 9;
 	constexpr int per_whorl = 7;
@@ -87,6 +89,29 @@ void TreeSlice::initTree()
 		b.radius    = (u > 0.45f) ? 3 : 2;
 		b.color     = BAUBLE_COLORS[h2 % (sizeof(BAUBLE_COLORS) / sizeof(BAUBLE_COLORS[0]))];
 		m_baubles.push_back(b);
+	}
+
+	// Small cut-off branch stubs along the stem and lower trunk
+	constexpr int stub_count = 14;
+	m_stubs.reserve(stub_count);
+	const float stem_top = star_h + body_h * 0.18f;
+	const float stem_bot = static_cast<float>(m_tree_height) - 2.5f;
+	for (int i = 0; i < stub_count; ++i) {
+		const uint32_t h1 = hashU32(static_cast<uint32_t>(i) * 59U + 19U);
+		const uint32_t h2 = hashU32(static_cast<uint32_t>(i) * 101U + 73U);
+		// Bias ~half the stubs onto the lower bare trunk so they are always easy to spot
+		const float frac = (i < 6)
+			? (0.78f + 0.21f * (static_cast<float>(i) / 5.0f))
+			: (static_cast<float>(i - 6) / 8.0f) * 0.75f;
+		const float theta = (static_cast<float>(h1 & 0xFFFF) / 65535.0f) * 6.2831853f;
+		Stub st;
+		st.y         = stem_top + frac * (stem_bot - stem_top);
+		st.cos_theta = cosf(theta);
+		st.sin_theta = sinf(theta);
+		st.len       = 3.2f + 2.8f * (static_cast<float>((h2 >> 0) & 0xFF) / 255.0f);
+		st.tilt_y    = -1.5f + 2.2f * (static_cast<float>((h2 >> 8) & 0xFF) / 255.0f);
+		st.radius    = (frac > 0.75f) ? 1.5f : 1.15f;
+		m_stubs.push_back(st);
 	}
 }
 
@@ -141,6 +166,44 @@ void TreeSlice::drawTrunkRow(int fb_y, float trunk_r, int cx)
 		const float nz = sqrtf(std::max(0.0f, 1.0f - nx * nx));
 		const uint8_t shade = static_cast<uint8_t>(70.0f + 185.0f * nz);
 		row[px] = scaleRgb565(color565(135, 72, 28), shade);
+	}
+}
+
+void TreeSlice::drawStub(const Stub &st, float pan_y, float trunk_r, float depth, float sin_p, int cx, int w, int h)
+{
+	const float base_y = st.y - pan_y;
+	if (base_y < -4.0f || base_y >= static_cast<float>(h) + 4.0f) return;
+
+	const float start_x = static_cast<float>(cx) + (trunk_r * 0.75f) * sin_p;
+	const float tip_x   = static_cast<float>(cx) + (trunk_r + st.len) * sin_p;
+	const float tip_y   = base_y + st.tilt_y;
+
+	const int steps = std::max(3, static_cast<int>(ceilf(fabsf(tip_x - start_x) + fabsf(st.tilt_y))) + 1);
+	const float inv_steps = 1.0f / static_cast<float>(steps);
+	const float depth_lit = 0.45f + 0.55f * ((depth + 1.0f) * 0.5f);
+	const uint8_t bark_shade = static_cast<uint8_t>(std::min(255.0f, 180.0f * depth_lit));
+	const uint16_t bark_col = scaleRgb565(color565(125, 65, 25), bark_shade);
+	const uint16_t cut_col  = scaleRgb565(color565(195, 140, 82), bark_shade);
+
+	for (int s = 0; s <= steps; ++s) {
+		const float t = static_cast<float>(s) * inv_steps;
+		const float sx = start_x + (tip_x - start_x) * t;
+		const float sy = base_y + (tip_y - base_y) * t;
+		const float r  = st.radius * (1.0f - 0.30f * t);
+		const int ir = static_cast<int>(ceilf(r));
+		const bool is_tip = (s == steps && depth > 0.15f);
+
+		for (int dy = -ir; dy <= ir; ++dy) {
+			const int py = static_cast<int>(roundf(sy)) + dy;
+			if (py < 0 || py >= h) continue;
+			uint16_t *row = m_fb.data() + static_cast<size_t>(py) * w;
+			for (int dx = -ir; dx <= ir; ++dx) {
+				if (dx * dx + dy * dy > r * r + 0.25f) continue;
+				const int px = static_cast<int>(roundf(sx)) + dx;
+				if (px < 0 || px >= w) continue;
+				row[px] = (is_tip && dx == 0 && dy == 0) ? cut_col : bark_col;
+			}
+		}
 	}
 }
 
@@ -262,16 +325,7 @@ void TreeSlice::render()
 	const float trunk_y  = body_top + body_h;
 	const float trunk_r  = std::max(5.0f, max_r * 0.11f);
 
-	// 1. Central trunk
-	for (int y = 0; y < h; ++y) {
-		const float ty = pan_y + static_cast<float>(y);
-		if (ty >= star_h + 6.0f && ty < static_cast<float>(m_tree_height)) {
-			const float tr = (ty >= trunk_y) ? trunk_r : (trunk_r * 0.55f);
-			drawTrunkRow(y, tr, cx);
-		}
-	}
-
-	// 2. Visible branches sorted back-to-front (reuse m_vis buffer; no trig per branch)
+	// 1. Collect and sort visible branches back-to-front (reuse m_vis buffer; no trig per branch)
 	m_vis.clear();
 	for (const Branch &br : m_branches) {
 		const float y_min = br.y_base - br.tuft_r;
@@ -285,8 +339,44 @@ void TreeSlice::render()
 		return a.depth < b.depth;
 	});
 
-	for (const VisibleBranch &vb : m_vis) {
-		drawBranch(vb, pan_y, body_top, body_h, max_r, cx, w, h);
+	// 2. Draw back branches (behind trunk)
+	size_t vis_idx = 0;
+	while (vis_idx < m_vis.size() && m_vis[vis_idx].depth < 0.0f) {
+		drawBranch(m_vis[vis_idx], pan_y, body_top, body_h, max_r, cx, w, h);
+		++vis_idx;
+	}
+
+	// 3. Draw back stem stubs (behind trunk)
+	for (const Stub &st : m_stubs) {
+		const float depth = st.cos_theta * cos_rot - st.sin_theta * sin_rot;
+		if (depth >= 0.0f) continue;
+		const float sin_p = st.sin_theta * cos_rot + st.cos_theta * sin_rot;
+		const float tr = (st.y >= trunk_y) ? trunk_r : (trunk_r * 0.55f);
+		drawStub(st, pan_y, tr, depth, sin_p, cx, w, h);
+	}
+
+	// 4. Central trunk (in front of back branches/stubs, behind front branches/stubs)
+	for (int y = 0; y < h; ++y) {
+		const float ty = pan_y + static_cast<float>(y);
+		if (ty >= star_h + 6.0f && ty < static_cast<float>(m_tree_height)) {
+			const float tr = (ty >= trunk_y) ? trunk_r : (trunk_r * 0.55f);
+			drawTrunkRow(y, tr, cx);
+		}
+	}
+
+	// 5. Draw front stem stubs (attached to front of trunk)
+	for (const Stub &st : m_stubs) {
+		const float depth = st.cos_theta * cos_rot - st.sin_theta * sin_rot;
+		if (depth < 0.0f) continue;
+		const float sin_p = st.sin_theta * cos_rot + st.cos_theta * sin_rot;
+		const float tr = (st.y >= trunk_y) ? trunk_r : (trunk_r * 0.55f);
+		drawStub(st, pan_y, tr, depth, sin_p, cx, w, h);
+	}
+
+	// 6. Draw front branches (in front of trunk)
+	while (vis_idx < m_vis.size()) {
+		drawBranch(m_vis[vis_idx], pan_y, body_top, body_h, max_r, cx, w, h);
+		++vis_idx;
 	}
 
 	// 3. Star on top
