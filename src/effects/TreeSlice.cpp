@@ -346,21 +346,26 @@ void TreeSlice::render()
 		++vis_idx;
 	}
 
+	const float stem_top = star_h + 6.0f;
+	const float inv_stem_span = 1.0f / std::max(1.0f, trunk_y - stem_top);
+	auto trunkRadiusAt = [&](float ty) -> float {
+		const float u = std::max(0.0f, std::min(1.0f, (ty - stem_top) * inv_stem_span));
+		return std::max(1.5f, trunk_r * (0.20f + 0.80f * u));
+	};
+
 	// 3. Draw back stem stubs (behind trunk)
 	for (const Stub &st : m_stubs) {
 		const float depth = st.cos_theta * cos_rot - st.sin_theta * sin_rot;
 		if (depth >= 0.0f) continue;
 		const float sin_p = st.sin_theta * cos_rot + st.cos_theta * sin_rot;
-		const float tr = (st.y >= trunk_y) ? trunk_r : (trunk_r * 0.55f);
-		drawStub(st, pan_y, tr, depth, sin_p, cx, w, h);
+		drawStub(st, pan_y, trunkRadiusAt(st.y), depth, sin_p, cx, w, h);
 	}
 
 	// 4. Central trunk (in front of back branches/stubs, behind front branches/stubs)
 	for (int y = 0; y < h; ++y) {
 		const float ty = pan_y + static_cast<float>(y);
-		if (ty >= star_h + 6.0f && ty < static_cast<float>(m_tree_height)) {
-			const float tr = (ty >= trunk_y) ? trunk_r : (trunk_r * 0.55f);
-			drawTrunkRow(y, tr, cx);
+		if (ty >= stem_top && ty < static_cast<float>(m_tree_height)) {
+			drawTrunkRow(y, trunkRadiusAt(ty), cx);
 		}
 	}
 
@@ -369,8 +374,7 @@ void TreeSlice::render()
 		const float depth = st.cos_theta * cos_rot - st.sin_theta * sin_rot;
 		if (depth < 0.0f) continue;
 		const float sin_p = st.sin_theta * cos_rot + st.cos_theta * sin_rot;
-		const float tr = (st.y >= trunk_y) ? trunk_r : (trunk_r * 0.55f);
-		drawStub(st, pan_y, tr, depth, sin_p, cx, w, h);
+		drawStub(st, pan_y, trunkRadiusAt(st.y), depth, sin_p, cx, w, h);
 	}
 
 	// 6. Draw front branches (in front of trunk)
