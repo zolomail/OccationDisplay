@@ -32,6 +32,7 @@
 #include "effects/SDFEffect.h"
 #include "effects/Raycaster.h"
 #include "effects/TreeSlice.h"
+#include "effects/CalendarCandle.h"
 #include "effects/CalendarScroll.h"
 #include "effects/WindDebris.h"
 #include "effects/Icicles.h"
@@ -127,6 +128,15 @@ std::unique_ptr<Scene> createScene(
                 static_cast<float>(scene->number("Pan Speed", 12, 0, 50)) * 0.001f,
                 static_cast<float>(scene->number("Rotate Speed", 35, 0, 100)) * 0.001f,
                 static_cast<int16_t>(scene->number("Tree Height", 180, 64, 320))
+            );
+            break;
+
+        case SceneId::CalendarCandleScene:
+            scene->add_effect<CalendarCandle>(
+                current_time,
+                scene->color("Candle Color", color565(250, 240, 210)),
+                static_cast<uint8_t>(scene->number("Preview Day (0=Auto)", 0, 0, 24)),
+                static_cast<uint8_t>(scene->number("Flame Speed", 5, 1, 15))
             );
             break;
 

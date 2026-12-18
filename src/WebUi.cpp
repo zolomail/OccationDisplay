@@ -114,6 +114,7 @@ constexpr SceneOption SCENE_OPTIONS[] = {
     { SceneId::AuroraScene,      "Aurora Borealis"  },
     { SceneId::RaycasterEffect,  "Raycaster 3D"     },
     { SceneId::TreeSliceEffect,  "Tree Slice 3D"    },
+    { SceneId::CalendarCandleScene,"Calendar Candle" },
     { SceneId::BorderTest,       "Border Test"      },
     { SceneId::ScrollerTest,     "Scroller Test"    },
     { SceneId::TestAnimatedPng,  "Animated PNG"     },

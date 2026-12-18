@@ -41,6 +41,7 @@ enum class SceneId : uint8_t {
 	VoxelSpaceScene,
 	AuroraScene,
 	SnowCrystals,
+	CalendarCandleScene,
 	None	// Must be last
 };
 
