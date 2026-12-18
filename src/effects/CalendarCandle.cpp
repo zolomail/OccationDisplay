@@ -32,20 +32,24 @@ CalendarCandle::CalendarCandle(
 	Adafruit_GFX &matrix,
 	const struct tm &time,
 	uint16_t candle_color,
-	uint8_t preview_day,
+	int8_t preview_day,
 	uint8_t flame_speed)
 	: Effect(matrix),
 	  m_time(time),
 	  m_candle_color(candle_color),
 	  m_preview_day(preview_day),
-	  m_flame_speed(flame_speed < 1 ? 1 : flame_speed)
+	  m_flame_speed(flame_speed < 1 ? 1 : flame_speed),
+	  m_demo_start_ms(millis())
 {
 }
 
 float CalendarCandle::computeBurnedDays() const
 {
+	if (m_preview_day == -1) {
+		const uint32_t elapsed_ms = (millis() - m_demo_start_ms) % 60000UL;
+		return (static_cast<float>(elapsed_ms) / 60000.0f) * 24.0f;
+	}
 	if (m_preview_day >= 1 && m_preview_day <= 24) {
-		// Show the selected day partway burned (with smooth subtle burn)
 		return static_cast<float>(m_preview_day - 1) + 0.5f;
 	}
 	if (m_time.tm_year >= 120 && m_time.tm_mon == 11) {
@@ -57,70 +61,45 @@ float CalendarCandle::computeBurnedDays() const
 	return 11.5f;
 }
 
-void CalendarCandle::drawPineCluster(int cx, int cy, float rx, float ry, uint8_t seed, int w, int h)
+float CalendarCandle::computeDailyMelt() const
 {
-	const int y0 = std::max(0, cy - static_cast<int>(ceilf(ry)));
-	const int y1 = std::min(h - 1, cy + static_cast<int>(ceilf(ry)));
-	const int x0 = std::max(0, cx - static_cast<int>(ceilf(rx)));
-	const int x1 = std::min(w - 1, cx + static_cast<int>(ceilf(rx)));
-	if (x0 > x1 || y0 > y1) return;
-
-	const float inv_rx = 1.0f / std::max(1.0f, rx);
-	const float inv_ry = 1.0f / std::max(1.0f, ry);
-
-	for (int py = y0; py <= y1; ++py) {
-		const float dy = (static_cast<float>(py - cy)) * inv_ry;
-		const float dy2 = dy * dy;
-		const float row_lit = 0.58f + 0.42f * (0.5f - 0.5f * dy);
-		uint16_t *row = m_fb.data() + static_cast<size_t>(py) * w;
-
-		for (int px = x0; px <= x1; ++px) {
-			const float dx = (static_cast<float>(px - cx)) * inv_rx;
-			const float dist2 = dx * dx + dy2;
-			if (dist2 > 1.15f) continue;
-
-			const uint32_t nh = hashU32((static_cast<uint32_t>(px) * 193U) ^ (static_cast<uint32_t>(py) * 83U) ^ seed);
-			if (dist2 > 0.65f) {
-				const float spike = 0.65f + 0.50f * (static_cast<float>(nh & 0xFF) * (1.0f / 255.0f));
-				if (dist2 > spike) continue;
-			}
-
-			const float var = 0.72f + 0.28f * (static_cast<float>((nh >> 8) & 0xFF) * (1.0f / 255.0f));
-			const uint8_t g = static_cast<uint8_t>(std::min(255.0f, 36.0f + 175.0f * row_lit * var));
-			row[px] = color565(static_cast<uint8_t>(g >> 3), g, static_cast<uint8_t>(g >> 2));
-		}
+	if (m_preview_day == -1) {
+		const float total = computeBurnedDays();
+		return total - floorf(total);
 	}
+	if (m_preview_day >= 1 && m_preview_day <= 24) {
+		return 0.72f;
+	}
+	if (m_time.tm_year >= 120) {
+		// Daily wax buildup resets at 02:00 every night
+		int mins_since_2am = (m_time.tm_hour * 60 + m_time.tm_min) - 120;
+		if (mins_since_2am < 0) mins_since_2am += 1440;
+		return static_cast<float>(mins_since_2am) / 1440.0f;
+	}
+	return 0.65f;
 }
 
-void CalendarCandle::drawBauble(int bx, int by, int r, uint16_t base_col, int w, int h)
+uint32_t CalendarCandle::currentDaySeed() const
 {
-	const float r2 = static_cast<float>(r * r) + 0.35f;
-	const float inv_r2 = 1.0f / r2;
-	for (int dy = -r; dy <= r; ++dy) {
-		const int py = by + dy;
-		if (py < 0 || py >= h) continue;
-		uint16_t *row = m_fb.data() + static_cast<size_t>(py) * w;
-		for (int dx = -r; dx <= r; ++dx) {
-			const int px = bx + dx;
-			if (px < 0 || px >= w) continue;
-			const float d2 = static_cast<float>(dx * dx + dy * dy);
-			if (d2 > r2) continue;
-
-			if (dx == -r / 2 && dy == -r / 2) {
-				row[px] = color565(255, 255, 255);
-			} else {
-				const float nz = sqrtf(std::max(0.0f, 1.0f - d2 * inv_r2));
-				const uint8_t shade = static_cast<uint8_t>(105.0f + 150.0f * nz);
-				row[px] = scaleRgb565(base_col, shade);
-			}
-		}
+	if (m_preview_day == -1) {
+		const uint32_t sim_day = static_cast<uint32_t>(floorf(computeBurnedDays()));
+		return hashU32((sim_day + 1U) * 73U + 19U);
 	}
+	if (m_preview_day >= 1 && m_preview_day <= 24) {
+		return hashU32(static_cast<uint32_t>(m_preview_day) * 73U + 19U);
+	}
+	if (m_time.tm_year >= 120) {
+		// Keep the same drip pattern across midnight until the 02:00 reset
+		int burn_day = m_time.tm_yday;
+		if (m_time.tm_hour < 2) burn_day -= 1;
+		return hashU32(static_cast<uint32_t>(m_time.tm_year * 372 + burn_day + 100));
+	}
+	return 0x5A3C9E17U;
 }
 
-void CalendarCandle::drawHolder(int holder_x, int cy, int candle_r, int w, int h)
+void CalendarCandle::drawHolderFallback(int holder_x, int cy, int candle_r, int w, int h)
 {
-	// Classical brass/gold candle cup at the left base of the candle
-	const int cup_r = candle_r + 2;
+	const int cup_r = candle_r + 1;
 	for (int dy = -cup_r; dy <= cup_r; ++dy) {
 		const int py = cy + dy;
 		if (py < 0 || py >= h) continue;
@@ -128,19 +107,15 @@ void CalendarCandle::drawHolder(int holder_x, int cy, int candle_r, int w, int h
 		const float nz = sqrtf(std::max(0.0f, 1.0f - ny * ny));
 		const uint8_t shade = static_cast<uint8_t>(95.0f + 160.0f * nz);
 		const uint16_t brass = scaleRgb565(color565(225, 175, 45), shade);
-		const uint16_t rim   = scaleRgb565(color565(255, 220, 95), shade);
 		uint16_t *row = m_fb.data() + static_cast<size_t>(py) * w;
-
-		for (int dx = -4; dx <= 2; ++dx) {
+		for (int dx = -3; dx <= 1; ++dx) {
 			const int px = holder_x + dx;
-			if (px >= 0 && px < w) {
-				row[px] = (dx >= 1) ? rim : brass;
-			}
+			if (px >= 0 && px < w) row[px] = brass;
 		}
 	}
 }
 
-void CalendarCandle::drawCandleBody(int base_x, int tip_x, int full_tip_x, int cy, int candle_r, float tip_frac, int w, int h)
+void CalendarCandle::drawCandleBody(int base_x, int tip_x, int full_tip_x, int cy, int candle_r, int w, int h)
 {
 	if (tip_x <= base_x) return;
 
@@ -177,23 +152,10 @@ void CalendarCandle::drawCandleBody(int base_x, int tip_x, int full_tip_x, int c
 		}
 	}
 
-	// Small melted wax drip on the underside near the tip
-	const int drip_x = tip_x - 3;
-	if (drip_x > base_x + 2 && drip_x < w) {
-		const int drip_y = cy + candle_r;
-		if (drip_y < h) {
-			m_fb[static_cast<size_t>(drip_y) * w + drip_x] = scaleRgb565(m_candle_color, 210);
-			if (drip_y + 1 < h) {
-				m_fb[static_cast<size_t>(drip_y + 1) * w + drip_x] = scaleRgb565(m_candle_color, 175);
-			}
-		}
-	}
-
 	// 2. 24 Day indicator marks (Day 24 near base_x .. Day 1 near full_tip_x)
 	const uint16_t mark_red  = color565(195, 30, 35);
 	const uint16_t mark_gold = color565(220, 165, 35);
 	for (int d = 1; d <= 24; ++d) {
-		// Position of day d along the candle (day 24 at base, day 1 at tip)
 		const float pos = static_cast<float>(base_x) + static_cast<float>(25 - d) * day_step - day_step * 0.5f;
 		const int mx = static_cast<int>(roundf(pos));
 		if (mx <= base_x + 1 || mx >= tip_x - 2 || mx >= w) continue;
@@ -210,7 +172,92 @@ void CalendarCandle::drawCandleBody(int base_x, int tip_x, int full_tip_x, int c
 			m_fb[static_cast<size_t>(py) * w + mx] = scaleRgb565(col, shade);
 		}
 	}
-	(void)tip_frac;
+}
+
+void CalendarCandle::drawWaxBuildup(int base_x, int tip_x, int cy, int candle_r, float daily_melt, uint32_t day_seed, int w, int h)
+{
+	if (daily_melt <= 0.02f || tip_x <= base_x + 3) return;
+
+	uint8_t cr, cg, cb;
+	unpackRgb565(m_candle_color, cr, cg, cb);
+	const uint16_t wax_bright = color565(
+		static_cast<uint8_t>(std::min(255, cr + 18)),
+		static_cast<uint8_t>(std::min(255, cg + 15)),
+		static_cast<uint8_t>(std::min(255, cb + 8))
+	);
+	const uint16_t wax_mid   = scaleRgb565(m_candle_color, 215);
+	const uint16_t wax_shade = scaleRgb565(m_candle_color, 155);
+	const uint16_t wax_warm  = color565(
+		static_cast<uint8_t>(std::min(255, cr + 25)),
+		static_cast<uint8_t>(std::min(255, cg + 5)),
+		static_cast<uint8_t>(std::max(0, cb - 25))
+	);
+
+	// 1. Soft pooled wax rim near tip_x
+	const int pool_w = 1 + static_cast<int>(daily_melt * 3.0f);
+	for (int dx = 0; dx < pool_w; ++dx) {
+		const int px = tip_x - 1 - dx;
+		if (px <= base_x || px >= w) continue;
+		const int top_y = cy - candle_r;
+		const int bot_y = cy + candle_r;
+		if (top_y >= 0 && top_y < h) {
+			m_fb[static_cast<size_t>(top_y) * w + px] = (dx == 0) ? wax_warm : wax_bright;
+		}
+		if (bot_y >= 0 && bot_y < h) {
+			m_fb[static_cast<size_t>(bot_y) * w + px] = (dx == 0) ? wax_warm : wax_mid;
+		}
+	}
+
+	// 2. Organic wax runners creeping along the upper & lower sides (growing from 02:00 to 01:59)
+	constexpr int num_top = 4;
+	constexpr int num_bot = 5;
+	for (int i = 0; i < num_top + num_bot; ++i) {
+		const bool is_bot = (i >= num_top);
+		const int side_idx = is_bot ? (i - num_top) : i;
+		const uint32_t rh = hashU32(day_seed ^ (static_cast<uint32_t>(i + 1) * 97U));
+
+		// Staggered start delay so drips appear gradually across the day
+		const float start_at = static_cast<float>(side_idx) * 0.14f + (static_cast<float>(rh & 0x3F) / 255.0f) * 0.08f;
+		if (daily_melt <= start_at) continue;
+
+		const float local_t = std::min(1.0f, (daily_melt - start_at) / std::max(0.15f, 1.0f - start_at));
+		const float max_len = is_bot
+			? (5.0f + static_cast<float>((rh >> 8) % 14))
+			: (4.0f + static_cast<float>((rh >> 8) % 10));
+		const int run_len = static_cast<int>(ceilf(max_len * local_t));
+		if (run_len < 1) continue;
+
+		// Runner sits along the edge and slightly inward (offset 0..2px)
+		const int inset = static_cast<int>((rh >> 16) % (is_bot ? 2 : 3));
+		const int base_y = is_bot ? (cy + candle_r - inset) : (cy - candle_r + inset);
+		const int overhang = (is_bot && inset == 0 && local_t > 0.35f)
+			? (1 + static_cast<int>((rh >> 20) % 2) + (local_t > 0.78f ? 1 : 0))
+			: 0;
+
+		for (int dx = 0; dx < run_len; ++dx) {
+			const int px = tip_x - 1 - dx;
+			if (px <= base_x + 1 || px >= w) continue;
+
+			const bool is_bead = (dx == run_len - 1);
+			const float u = static_cast<float>(dx) / static_cast<float>(std::max(1, run_len));
+			const int y_sag = is_bot ? static_cast<int>(overhang * u * u) : 0;
+			const int py = base_y + y_sag;
+
+			if (py >= 0 && py < h) {
+				const uint16_t col = is_bead ? wax_bright : ((dx < 2) ? wax_warm : (is_bot ? wax_mid : wax_bright));
+				m_fb[static_cast<size_t>(py) * w + px] = col;
+			}
+			// Add thickness / rounded underside shadow to the wax rivulet
+			if (is_bot) {
+				const int py_shadow = py + 1;
+				if (py_shadow >= 0 && py_shadow < h && (is_bead || (dx & 1) == 0 || local_t > 0.6f)) {
+					m_fb[static_cast<size_t>(py_shadow) * w + px] = is_bead ? wax_mid : wax_shade;
+				}
+			} else if (is_bead && py + 1 < h) {
+				m_fb[static_cast<size_t>(py + 1) * w + px] = wax_mid;
+			}
+		}
+	}
 }
 
 void CalendarCandle::drawFlame(int wick_x, int cy, int w, int h)
@@ -231,14 +278,12 @@ void CalendarCandle::drawFlame(int wick_x, int cy, int w, int h)
 	const int fy0 = std::max(0, cy - 10);
 	const int fy1 = std::min(h - 1, cy + 9);
 
-	// Soft warm ambient halo + teardrop flame oriented sideways with gentle upward curl
 	for (int py = fy0; py <= fy1; ++py) {
 		uint16_t *row = m_fb.data() + static_cast<size_t>(py) * w;
 		for (int px = std::max(0, fx0); px <= fx1; ++px) {
 			const float dx = static_cast<float>(px - (wick_x + 3));
-			const float u = dx / flame_len; // 0 at wick tip, 1 at flame tip
+			const float u = dx / flame_len;
 
-			// Flame centerline curls slightly upward (-y) as it extends right, plus flicker
 			const float center_y = static_cast<float>(cy) - (u > 0.0f ? (1.8f * u * u + flicker_y * u) : 0.0f);
 			const float dy = static_cast<float>(py) - center_y;
 
@@ -254,7 +299,6 @@ void CalendarCandle::drawFlame(int wick_x, int cy, int w, int h)
 				);
 			}
 
-			// Flame body for u in [-0.12 .. 1.05]
 			if (u >= -0.12f && u <= 1.05f) {
 				const float profile = (u < 0.0f)
 					? (1.0f + u * 6.0f)
@@ -264,16 +308,12 @@ void CalendarCandle::drawFlame(int wick_x, int cy, int w, int h)
 				if (dist <= 1.0f) {
 					const float core = 1.0f - dist;
 					if (u < 0.16f && dist < 0.55f) {
-						// Hot blue-white base at wick
 						row[px] = color565(180, 225, 255);
 					} else if (core > 0.55f && u < 0.62f) {
-						// Bright white-yellow inner core
 						row[px] = color565(255, 250, 195);
 					} else if (core > 0.28f && u < 0.82f) {
-						// Golden yellow mid-flame
 						row[px] = color565(255, 195, 35);
 					} else {
-						// Warm orange-red outer tip
 						row[px] = color565(255, 85, 10);
 					}
 				}
@@ -292,40 +332,48 @@ void CalendarCandle::render()
 		m_fb.resize(static_cast<size_t>(w) * h);
 	}
 
-	// Dark cozy winter background
+	const int cy = h / 2;
+	const int candle_r = std::max(5, std::min(8, h / 4));
+	const int base_x = std::min(30, w / 4);
+	const int full_tip_x = std::max(base_x + 24, w - 26);
+
+	if (!m_decor_attempted) {
+		m_decor_attempted = true;
+		m_decor_png = std::make_unique<FlyingPng>(
+			m_matrix,
+			"/bitmaps/candle_decor.png",
+			static_cast<int16_t>(base_x - 27),
+			0, 0, 0, true, false, false
+		);
+	}
+
 	std::fill(m_fb.begin(), m_fb.end(), color565(2, 5, 14));
 
 	m_phase += static_cast<float>(m_flame_speed) * 0.035f;
 	if (m_phase > 628.3185f) m_phase -= 628.3185f;
-
-	const int cy = h / 2;
-	const int candle_r = std::max(5, std::min(8, h / 4));
-	const int base_x = std::min(34, w / 4);
-	const int full_tip_x = std::max(base_x + 24, w - 26);
 
 	const float burned_days = computeBurnedDays();
 	const float remain_frac = std::max(0.0f, std::min(1.0f, 1.0f - (burned_days / 24.0f)));
 	const int tip_x = base_x + static_cast<int>(roundf(remain_frac * static_cast<float>(full_tip_x - base_x)));
 
 	// 1. Candle body + 24 day ticks
-	drawCandleBody(base_x, tip_x, full_tip_x, cy, candle_r, remain_frac, w, h);
+	drawCandleBody(base_x, tip_x, full_tip_x, cy, candle_r, w, h);
 
-	// 2. Classical brass holder & pine needle decoration at the left base
-	drawHolder(base_x - 1, cy, candle_r, w, h);
-	drawPineCluster(base_x - 16, cy - 8, 13.0f, 7.0f, 11, w, h);
-	drawPineCluster(base_x - 18, cy + 8, 14.0f, 7.0f, 29, w, h);
-	drawPineCluster(base_x - 10, cy,     10.0f, 9.5f, 47, w, h);
-	drawPineCluster(base_x - 24, cy,      9.0f, 6.5f, 73, w, h);
+	// 2. Daily wax buildup running along sides (resets at 02:00 every night)
+	drawWaxBuildup(base_x, tip_x, cy, candle_r, computeDailyMelt(), currentDaySeed(), w, h);
 
-	// Classic red berries & gold baubles nestled in the pine branches
-	drawBauble(base_x - 12, cy - 5, 2, color565(235, 25, 35),  w, h);
-	drawBauble(base_x - 15, cy + 6, 2, color565(255, 200, 35), w, h);
-	drawBauble(base_x - 22, cy - 2, 2, color565(235, 25, 35),  w, h);
-	drawBauble(base_x - 8,  cy + 9, 1, color565(235, 25, 35),  w, h);
-	drawBauble(base_x - 26, cy + 5, 1, color565(255, 200, 35), w, h);
+	// 3. Fallback brass cup if PNG is missing from LittleFS
+	if (!m_decor_png || !m_decor_png->isValid()) {
+		drawHolderFallback(base_x - 1, cy, candle_r, w, h);
+	}
 
-	// 3. Animated flame at the burning tip
+	// 4. Animated flame at the burning tip
 	drawFlame(tip_x, cy, w, h);
 
 	FastHub75::blitRgb565(m_matrix, m_fb.data());
+
+	// 5. Flat PNG classical base decoration alpha-blended on top of base edge
+	if (m_decor_png && m_decor_png->isValid()) {
+		m_decor_png->render();
+	}
 }
